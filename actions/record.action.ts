@@ -15,6 +15,7 @@ import { AppStateKV } from "../ui/app/core/appStateKV";
 import { advance, hypothesisFromReport, openIncident, recommendationsFromReport } from "../ui/app/core/commander";
 import type { AgentId, IncidentStatus } from "../ui/app/core/model";
 import { newId } from "../ui/app/core/store";
+import { withdrawApprovals } from "../ui/app/core/gateway";
 
 export interface RecordInput {
   op: "open-incident" | "add-finding" | "set-status" | "attach-summary" | "heartbeat";
@@ -62,23 +63,27 @@ export default async (input: RecordInput) => {
       return { incidentId: inc.id, severity: inc.severity, major: inc.major, existing: false };
     }
     case "add-finding": {
-      const inc = input.incidentId ? await store.getIncident(input.incidentId) : undefined;
-      if (!inc) throw new Error(`Incident ${input.incidentId} not found`);
+      if (!input.incidentId) throw new Error("incidentId is required");
       const agent = input.agent ?? "sre-agent";
       const h = hypothesisFromReport(agent, input.text ?? "", num(input.confidence) ?? 0.75);
       const recs = recommendationsFromReport(input.text ?? "");
-      if (h) inc.hypotheses = [...inc.hypotheses, h];
-      inc.agents = inc.agents.map((a) => (a.id === agent ? { ...a, state: "done", note: h ? `Verdict, confidence ${h.confidence}` : "No verdict" } : a));
-      inc.journal.push({ id: newId("j", now), at: now.toISOString(), kind: "hypothesis", actor: agent, confidence: h?.confidence, text: h ? `Verdict: ${h.text}` : "Agent returned no verdict." });
-      for (const r of recs) inc.journal.push({ id: newId("j", now), at: now.toISOString(), kind: "agent", actor: agent, level: "L1", text: `Recommends: ${r}` });
-      if (inc.status === "declared") inc.status = "investigating";
-      await store.saveIncident(inc);
+      // Patch-style: applied to a fresh read, so a concurrent run's change to the incident is kept.
+      const inc = await store.updateIncident(input.incidentId, (i) => {
+        if (h) i.hypotheses = [...i.hypotheses, h];
+        i.agents = i.agents.map((a) => (a.id === agent ? { ...a, state: "done", note: h ? `Verdict, confidence ${h.confidence}` : "No verdict" } : a));
+        i.journal.push({ id: newId("j", now), at: now.toISOString(), kind: "hypothesis", actor: agent, confidence: h?.confidence, text: h ? `Verdict: ${h.text}` : "Agent returned no verdict." });
+        for (const r of recs) i.journal.push({ id: newId("j", now), at: now.toISOString(), kind: "agent", actor: agent, level: "L1", text: `Recommends: ${r}` });
+        if (i.status === "declared") i.status = "investigating";
+      });
+      if (!inc) throw new Error(`Incident ${input.incidentId} not found`);
       return { hypothesis: h?.text ?? "", recommendations: recs };
     }
     case "set-status": {
-      const inc = input.incidentId ? await store.getIncident(input.incidentId) : undefined;
-      if (!inc || !input.status) throw new Error("incidentId and status are required");
-      await store.saveIncident(advance(inc, input.status, input.agent ?? "incident-commander", input.note));
+      const status = input.status;
+      if (!input.incidentId || !status) throw new Error("incidentId and status are required");
+      const inc = await store.updateIncident(input.incidentId, (i) => advance(i, status, input.agent ?? "incident-commander", input.note));
+      if (!inc) throw new Error(`Incident ${input.incidentId} not found`);
+      if (inc.status === "resolved" || inc.status === "closed") await withdrawApprovals(store, inc.id, inc.status);
       return { ok: true };
     }
     case "attach-summary": {

@@ -14,7 +14,7 @@ import type {
   JournalEntry,
 } from "./model";
 import { ACTION_LABELS, decide, ruleFor } from "./policy";
-import { AccStore, newId } from "./store";
+import { AccStore, CLAIM_TTL_MS, newId } from "./store";
 
 export type Executor = (req: ActionRequest) => Promise<ExecutionResult>;
 
@@ -117,6 +117,17 @@ export async function requestAction(
   return { outcome: "executed", level: "L3", result };
 }
 
+const isClaim = (c: string | undefined): c is string => !!c && /^\d{15}-/.test(c);
+
+/**
+ * Pending, or "approved" without an execution for longer than a claim lives: a decider that stopped between its
+ * decision and the executor (or a write lost to App State) must not leave the request stuck forever.
+ */
+function decidable(a: Approval, now: Date): boolean {
+  if (a.status === "pending") return true;
+  return a.status === "approved" && !a.execution && now.getTime() - Date.parse(a.decidedAt ?? "") > CLAIM_TTL_MS;
+}
+
 export async function decideApproval(
   store: AccStore,
   approvalId: string,
@@ -128,7 +139,7 @@ export async function decideApproval(
 ): Promise<Approval> {
   const a = await store.getApproval(approvalId);
   if (!a) throw new Error(`Approval ${approvalId} not found`);
-  if (a.status !== "pending") throw new Error(`Approval ${approvalId} is already ${a.status}`);
+  if (!decidable(a, now)) throw new Error(`Approval ${approvalId} is already ${a.status}`);
   const label = ACTION_LABELS[a.request.action] ?? a.request.action;
   const log = (e: JournalEntry) => (a.incidentId ? store.appendJournal(a.incidentId, [e]) : Promise.resolve(undefined));
   if (new Date(a.expiresAt).getTime() < now.getTime()) {
@@ -143,16 +154,33 @@ export async function decideApproval(
     const now2 = decide(await store.getConfig(), a.request);
     if (now2.effective === "record" || now2.effective === "block") throw new Error(`Cannot approve ${approvalId}: ${now2.why}`);
   }
-  // Claim the approval before anything runs, then re-read: of two concurrent decisions only one executes.
-  const claim = `${decidedBy}@${now.toISOString()}#${Math.random().toString(36).slice(2, 8)}`;
+  // Claim the approval before anything runs. App State has no compare-and-set and a read right after a write may
+  // return the previous value, so: each attempt writes its own claim key (no attempt overwrites another) and the
+  // earliest live claim wins; it re-reads the approval, so a decision arriving after another one finished is refused.
+  // A read-back that lags is never taken as a conflict; only a different claim is. If this attempt loses after it
+  // wrote its decision, the approval goes back to pending, so a failed decision never leaves "approved" unexecuted.
+  const lost = () => new Error(`Approval ${approvalId} was decided by someone else at the same time`);
+  const claim = await store.addClaim(approvalId, now);
+  if (!(await store.isFirstClaim(approvalId, claim, now))) throw lost();
+  const fresh = (await store.getApproval(approvalId)) ?? a;
+  // A decision by a later claim that has not executed yet is taken over: the earliest claim wins.
+  const laterUnexecuted = isClaim(fresh.claim) && fresh.claim > claim && !fresh.execution;
+  if (!decidable(fresh, now) && !laterUnexecuted) throw new Error(`Approval ${approvalId} is already ${fresh.status}`);
   a.status = decision;
   a.decidedAt = now.toISOString();
   a.decidedBy = decidedBy;
   a.comment = comment || undefined;
   a.claim = claim;
   await store.saveApproval(a);
-  const won = await store.getApproval(approvalId);
-  if (!won || won.claim !== claim) throw new Error(`Approval ${approvalId} was decided by someone else at the same time`);
+  const back = await store.readBackApproval(approvalId, claim);
+  const beaten = back !== "ours" && !(isClaim(back.claim) && back.claim > claim && !back.execution);
+  if (beaten || !(await store.isFirstClaim(approvalId, claim, now))) {
+    const cur = await store.getApproval(approvalId);
+    if (cur?.claim === claim && !cur.execution) {
+      await store.saveApproval({ ...cur, status: "pending", decidedAt: undefined, decidedBy: undefined, comment: undefined, claim: undefined });
+    }
+    throw lost();
+  }
   await log(
     entry(
       {
@@ -193,14 +221,13 @@ export async function decideApproval(
 export async function applyEffects(store: AccStore, req: ActionRequest, actor: string, now = new Date()): Promise<void> {
   const mitigations = new Set(["feature-flag-off", "rollback-deployment", "restart-workload", "scale-workload"]);
   if (req.incidentId && mitigations.has(req.action)) {
-    const inc = await store.getIncident(req.incidentId);
-    if (inc && (inc.status === "declared" || inc.status === "investigating" || inc.status === "mitigating")) {
+    await store.updateIncident(req.incidentId, (inc) => {
+      if (!(inc.status === "declared" || inc.status === "investigating" || inc.status === "mitigating")) return;
       inc.status = "monitoring";
       inc.mitigatedAt = inc.mitigatedAt ?? now.toISOString();
       inc.agents = inc.agents.map((x) => (x.id === "remediation-agent" ? { ...x, state: "done", note: "Mitigation executed" } : x));
       inc.journal.push(entry({ kind: "agent", actor: "incident-commander", text: `Status → monitoring recovery after “${ACTION_LABELS[req.action]}” approved by ${actor}.` }, now));
-      await store.saveIncident(inc);
-    }
+    });
   }
   if (req.action === "freeze-deployments" || req.action === "unfreeze-deployments") {
     const snap = await store.getSloSnapshot();
@@ -226,6 +253,28 @@ export async function expireApprovals(store: AccStore, now = new Date()): Promis
       }
       n++;
     }
+  }
+  return n;
+}
+
+/**
+ * An incident that is resolved or closed withdraws its pending approvals: each is closed as expired, with a journal
+ * note, and nothing is executed. Returns how many were withdrawn.
+ */
+export async function withdrawApprovals(store: AccStore, incidentId: string, why: "resolved" | "closed" = "resolved", now = new Date()): Promise<number> {
+  let n = 0;
+  for (const a of await store.listApprovals()) {
+    if (a.incidentId !== incidentId || a.status !== "pending") continue;
+    a.status = "expired";
+    a.decidedAt = now.toISOString();
+    a.decidedBy = "action-gateway";
+    a.comment = `Incident ${why}; request withdrawn.`;
+    await store.saveApproval(a);
+    await releaseProposal(store, a.request);
+    await store.appendJournal(incidentId, [
+      entry({ kind: "approval", actor: "action-gateway", ref: a.id, text: `Incident ${why}; request withdrawn: ${ACTION_LABELS[a.request.action] ?? a.request.action} on ${a.request.target}. Nothing was executed.` }, now),
+    ]);
+    n++;
   }
   return n;
 }

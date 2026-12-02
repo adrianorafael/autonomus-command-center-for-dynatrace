@@ -57,14 +57,31 @@ UI (Strato) ── reads App State · useDql for live problems · SLO API via th
 | Key | Content | Writer |
 | --- | --- | --- |
 | `config` | Autonomy policy, pause, major-incident criteria, ITSM, approval channel, timeouts | Settings screen |
-| `incident:<id>` | Incident with journal (capped at 150 entries), hypotheses, agents, ITSM refs, impact | `record` action, gateway |
+| `incident:<id>` | Incident without its journal: hypotheses, agents, ITSM refs, impact (older records may still hold an inline journal, merged on read) | `record` action, gateway |
+| `journal:<incidentId>:<entryId>` | One journal entry. Written once, never read-modify-written; the newest 150 (and at most 32 KB) per incident are kept | `record` action, gateway, agents |
 | `approval:<id>` | L2 request, risk, approver role, deadline, decision, execution result | gateway |
+| `claim:<approvalId>:<nonce>` | One decision attempt on an approval (create-only); the earliest claim wins | gateway |
 | `postmortem:<id>` | Blameless draft: timeline, cause, factors, actions, suggested bizevents | Post-mortem Agent |
 | `snapshot:slo` | Last SLO evaluation (+ Dynatrace Intelligence explanation) | SLO Agent |
 | `snapshot:coverage` | Last coverage scan (+ summary) | Coverage Agent |
-| `heartbeats` | Last run per agent | every agent |
+| `heartbeat:<agentId>` | Last run of one agent (the legacy `heartbeats` key is still read) | every agent |
 
 App State is limited to 400 KB per app: journals are capped and demo records can be removed in Settings.
+
+**Concurrency.** The App State API (`@dynatrace-sdk/client-state`) has no version, ETag, conditional write or lock:
+`setAppState` is an unconditional PUT. ACC therefore avoids read-modify-write where it can: a journal entry is its own
+key, so concurrent appends never overwrite each other, and each agent has its own heartbeat key. Changes to an
+incident's other fields go through `updateIncident(id, fn)`: re-read, apply only the caller's change, write with a
+revision token, read back and re-apply if another writer replaced it without building on it. A read right after a
+write can return the previous value (observed on a tenant), so a read-back that still shows the old version is retried
+(about 300 ms apart) and then trusted; only a different writer's version counts as a conflict. That narrows the window
+for a lost field update to a few requests; it cannot close it without a compare-and-set.
+
+Approval decisions: each attempt writes a `claim:` key; the earliest claim of the last 2 minutes wins, re-reads the
+approval (a decision that finished meanwhile wins), writes the decision and reads it back as above. An attempt that
+loses after writing puts the approval back to pending. An "approved" record without an execution older than
+2 minutes can be decided again. Resolving or closing an incident withdraws its pending approvals (status `expired`,
+journal note, nothing executed).
 
 ### DQL (every query executed on the trial tenant, 2026-12-02)
 

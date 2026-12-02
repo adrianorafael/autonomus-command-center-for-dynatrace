@@ -16,7 +16,7 @@ export default async (payload: { op: "load" | "clear" | "export" }) => {
     if (payload?.op === "export") {
       const kv = new AppStateKV();
       const rows = [];
-      for (const prefix of ["config", "incident:", "approval:", "postmortem:", "snapshot:", "heartbeats"]) rows.push(...(await kv.list(prefix)));
+      for (const prefix of ["config", "incident:", "journal:", "approval:", "claim:", "postmortem:", "snapshot:", "heartbeat"]) rows.push(...(await kv.list(prefix)));
       return { ok: true, data: rows };
     }
     return { ok: false, error: "Unknown op" };

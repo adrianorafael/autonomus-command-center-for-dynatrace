@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, decide, normalizeConfig } from "../policy";
-import { AccStore, MemoryKV } from "../store";
-import { decideApproval, requestAction } from "../gateway";
+import { AccStore, JOURNAL_CAP, MemoryKV } from "../store";
+import { decideApproval, requestAction, withdrawApprovals } from "../gateway";
 import { budgetRemainingPct, burnRate, riskOf, shouldProposeFreeze, toStatus } from "../slo";
-import { hypothesisFromReport, isMajor, openIncident, recommendationsFromReport, severityOf } from "../commander";
+import { advance, hypothesisFromReport, isMajor, openIncident, recommendationsFromReport, severityOf } from "../commander";
 import { evaluateCoverage } from "../coverage";
 import { buildScenario, seedScenario } from "../scenario";
-import type { ActionRequest } from "../model";
+import type { ActionRequest, JournalEntry } from "../model";
 
 const req = (over: Partial<ActionRequest> = {}): ActionRequest => ({
   action: "feature-flag-off",
@@ -178,8 +178,215 @@ describe("gateway hardening", () => {
   it("keeps an incident under the size budget", async () => {
     const store = new AccStore(new MemoryKV());
     const inc = openIncident(DEFAULT_CONFIG, { problemId: "P", displayId: "P", title: "t", category: "ERROR", affectedUsers: 0, services: [] } as never);
-    inc.journal = Array.from({ length: 150 }, (_, n) => ({ id: `j${n}`, at: new Date().toISOString(), kind: "agent" as const, actor: "x", text: "y".repeat(6000) }));
+    inc.journal = Array.from({ length: 150 }, (_, n) => ({ id: `j${n}`, at: new Date(Date.now() + n).toISOString(), kind: "agent" as const, actor: "x", text: "y".repeat(6000) }));
     await store.saveIncident(inc);
-    expect(((await store.kv.get(`incident:${inc.id}`)) ?? "").length).toBeLessThan(50_000);
+    // The journal lives in its own keys: the budget covers the body and every journal key together.
+    const keys = [...(await store.kv.list(`incident:${inc.id}`)), ...(await store.kv.list(`journal:${inc.id}:`))];
+    expect(keys.reduce((n, r) => n + r.key.length + r.value.length, 0)).toBeLessThan(50_000);
+    const back = await store.getIncident(inc.id);
+    expect(back!.journal.length).toBeGreaterThanOrEqual(10);
+    expect(back!.journal.at(-1)!.id).toBe("j149");
+  });
+});
+
+/** App State as seen on a tenant: once armed, the first read of a key after a write returns its previous value. */
+class StaleKV extends MemoryKV {
+  armed = false;
+  private prev = new Map<string, string | undefined>();
+  override async set(key: string, value: string) {
+    if (this.armed) this.prev.set(key, await super.get(key));
+    return super.set(key, value);
+  }
+  override async get(key: string) {
+    if (this.armed && this.prev.has(key)) {
+      const v = this.prev.get(key);
+      this.prev.delete(key);
+      return v;
+    }
+    return super.get(key);
+  }
+}
+
+describe("concurrent writers (App State has no compare-and-set)", () => {
+  const problem = { problemId: "P-9", displayId: "P-9", title: "t", category: "ERROR", affectedUsers: 0, services: [] } as never;
+  const je = (n: number, at = new Date(Date.UTC(2026, 11, 2, 10, 0, 0, n)).toISOString()): JournalEntry => ({ id: `j-${String(n).padStart(4, "0")}`, at, kind: "agent", actor: "x", text: `entry ${n}` });
+
+  it("loses no journal entry when many runs append at once", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, problem);
+    await store.saveIncident(inc);
+    await Promise.all(Array.from({ length: 60 }, (_, n) => store.appendJournal(inc.id, [je(n)])));
+    const back = await store.getIncident(inc.id);
+    expect(back!.journal.length).toBe(62);
+    for (let n = 0; n < 60; n++) expect(back!.journal.some((e) => e.id === je(n).id)).toBe(true);
+    // In write order for the UI: the two opening entries, then the appends.
+    expect(back!.journal.slice(2).map((e) => e.id)).toEqual(Array.from({ length: 60 }, (_, n) => je(n).id));
+  });
+
+  it("keeps the newest 150 entries under concurrent appends and prunes the rest from App State", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, problem, new Date("2026-12-02T09:00:00Z"));
+    await store.saveIncident(inc);
+    await Promise.all(Array.from({ length: 220 }, (_, n) => store.appendJournal(inc.id, [je(n)])));
+    const back = await store.getIncident(inc.id);
+    expect(back!.journal.length).toBe(JOURNAL_CAP);
+    expect(back!.journal[0].id).toBe(je(220 - JOURNAL_CAP).id);
+    expect(back!.journal.at(-1)!.id).toBe(je(219).id);
+    expect((await store.kv.list(`journal:${inc.id}:`)).length).toBe(JOURNAL_CAP);
+    expect((await store.listIncidents())[0].journal.length).toBe(JOURNAL_CAP);
+  });
+
+  it("keeps both changes when two runs update different fields and a third appends", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, problem);
+    await store.saveIncident(inc);
+    await Promise.all([
+      store.updateIncident(inc.id, (i) => {
+        i.itsm = { ...i.itsm, incident: "SIM-INC-1" };
+      }),
+      store.updateIncident(inc.id, (i) => advance(i, "resolved", "governance-agent")),
+      store.appendJournal(inc.id, [je(1)]),
+      store.updateIncident(inc.id, (i) => {
+        i.postmortemId = "PM-1";
+      }),
+    ]);
+    const back = await store.getIncident(inc.id);
+    expect(back!.itsm.incident).toBe("SIM-INC-1");
+    expect(back!.status).toBe("resolved");
+    expect(back!.postmortemId).toBe("PM-1");
+    expect(back!.journal.some((e) => e.id === je(1).id)).toBe(true);
+    expect(back!.journal.filter((e) => e.text.startsWith("Status → resolved")).length).toBe(1);
+  });
+
+  it("still reads and migrates an incident stored with an inline journal", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, problem, new Date("2026-12-02T09:00:00Z"));
+    await store.kv.set(`incident:${inc.id}`, JSON.stringify(inc)); // as written by 0.3.5
+    expect((await store.getIncident(inc.id))!.journal.map((e) => e.id)).toEqual(inc.journal.map((e) => e.id));
+    await store.appendJournal(inc.id, [je(1)]);
+    expect((await store.listIncidents())[0].journal.length).toBe(3);
+    await store.updateIncident(inc.id, (i) => {
+      i.itsm = { ...i.itsm, incident: "SIM-INC-2" };
+    });
+    expect(JSON.parse((await store.kv.get(`incident:${inc.id}`))!).journal).toEqual([]);
+    expect((await store.getIncident(inc.id))!.journal.map((e) => e.id)).toEqual([...inc.journal.map((e) => e.id), je(1).id]);
+  });
+
+  it("keeps every agent's heartbeat when agents report at once", async () => {
+    const store = new AccStore(new MemoryKV());
+    await store.kv.set("heartbeats", JSON.stringify({ "coverage-agent": { id: "coverage-agent", lastRunAt: "2026-12-01T00:00:00Z", lastOutcome: "success", runs24h: 1 } }));
+    const ids = ["incident-commander", "slo-agent", "governance-agent", "postmortem-agent"] as const;
+    await Promise.all(ids.map((id) => store.beat(id, { lastRunAt: new Date().toISOString(), lastOutcome: "success" })));
+    const hb = await store.getHeartbeats();
+    expect(Object.keys(hb).sort()).toEqual([...ids, "coverage-agent"].sort());
+  });
+
+  it("executes an approval once when two people decide at the same moment", async () => {
+    const store = new AccStore(new MemoryKV());
+    const out = await requestAction(store, req());
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    let runs = 0;
+    const exec = () => {
+      runs++;
+      return Promise.resolve({ executor: "simulated" as const, ok: true, message: "ok", at: new Date().toISOString() });
+    };
+    const results = await Promise.allSettled([
+      decideApproval(store, out.approval.id, "approved", "a", "", exec),
+      decideApproval(store, out.approval.id, "approved", "b", "", exec),
+      decideApproval(store, out.approval.id, "rejected", "c", "", exec),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    expect(runs).toBeLessThanOrEqual(1);
+  });
+
+  it("decides and executes when App State returns the previous value right after a write", async () => {
+    const kv = new StaleKV();
+    const store = new AccStore(kv, { retryDelayMs: 0 });
+    const inc = openIncident(DEFAULT_CONFIG, problem);
+    await store.saveIncident(inc);
+    const out = await requestAction(store, req({ incidentId: inc.id }));
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    kv.armed = true;
+    let runs = 0;
+    const exec = () => {
+      runs++;
+      return Promise.resolve({ executor: "simulated" as const, ok: true, message: "ok", at: new Date().toISOString() });
+    };
+    const a = await decideApproval(store, out.approval.id, "approved", "Application owner", "", exec);
+    expect(a.execution?.ok).toBe(true);
+    expect(runs).toBe(1);
+    kv.armed = false;
+    const stored = await store.getApproval(out.approval.id);
+    expect(stored?.status).toBe("approved");
+    expect(stored?.execution?.ok).toBe(true);
+    const after = await store.getIncident(inc.id);
+    expect(after?.status).toBe("monitoring");
+    expect(after?.journal.map((e) => e.kind)).toEqual(["signal", "agent", "approval", "decision", "action", "agent"]);
+  });
+
+  it("keeps sequential updates and appends when reads lag behind writes", async () => {
+    const kv = new StaleKV();
+    const store = new AccStore(kv, { retryDelayMs: 0 });
+    kv.armed = true;
+    const inc = openIncident(DEFAULT_CONFIG, problem);
+    await store.saveIncident(inc);
+    await store.appendJournal(inc.id, [je(1)]); // no read of the just-written body is needed
+    await store.updateIncident(inc.id, (i) => {
+      i.itsm = { ...i.itsm, incident: "SIM-INC-3" };
+    });
+    await store.updateIncident(inc.id, (i) => advance(i, "resolved", "governance-agent"));
+    kv.armed = false;
+    const back = await store.getIncident(inc.id);
+    expect(back?.itsm.incident).toBe("SIM-INC-3");
+    expect(back?.status).toBe("resolved");
+    expect(back?.journal.some((e) => e.id === je(1).id)).toBe(true);
+    expect(back?.journal.filter((e) => e.text.startsWith("Status → resolved")).length).toBe(1);
+  });
+
+  it("withdraws the pending approvals of a resolved incident", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, problem);
+    await store.saveIncident(inc);
+    const out = await requestAction(store, req({ incidentId: inc.id }));
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    expect(await withdrawApprovals(store, inc.id, "resolved")).toBe(1);
+    expect((await store.getApproval(out.approval.id))?.status).toBe("expired");
+    expect((await store.getIncident(inc.id))?.journal.at(-1)?.text).toMatch(/^Incident resolved; request withdrawn: .*Nothing was executed\.$/);
+    await expect(decideApproval(store, out.approval.id, "approved", "x")).rejects.toThrow(/already expired/);
+  });
+
+  it("refuses a decision that read the approval as pending before another decision completed", async () => {
+    // Holds the first write of the late decider (its claim) until the other decision has finished.
+    let release = () => {};
+    let reached = () => {};
+    const atGate = new Promise<void>((r) => (reached = r));
+    const open = new Promise<void>((r) => (release = r));
+    let armed = false;
+    class GateKV extends MemoryKV {
+      override async set(key: string, value: string) {
+        if (armed && (key.startsWith("claim:") || key.startsWith("approval:"))) {
+          armed = false;
+          reached();
+          await open;
+        }
+        return super.set(key, value);
+      }
+    }
+    const store = new AccStore(new GateKV());
+    const out = await requestAction(store, req());
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    let runs = 0;
+    const exec = () => {
+      runs++;
+      return Promise.resolve({ executor: "simulated" as const, ok: true, message: "ok", at: new Date().toISOString() });
+    };
+    armed = true;
+    const late = decideApproval(store, out.approval.id, "rejected", "late", "", exec);
+    await atGate;
+    await decideApproval(store, out.approval.id, "approved", "first", "", exec);
+    release();
+    await expect(late).rejects.toThrow(/already|someone else/);
+    expect(runs).toBe(1);
+    expect((await store.getApproval(out.approval.id))?.status).toBe("approved");
   });
 });
