@@ -69,3 +69,6 @@ yarn-error.log*
 
 # Local screenshots and scratch output
 /screenshots-tmp
+
+# Local agent worktrees
+/.claude/
