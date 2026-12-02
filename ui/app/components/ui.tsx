@@ -186,7 +186,7 @@ export const AiMark = ({ children }: { children: React.ReactNode }) => (
 
 /** Agent-written text (Dynatrace Intelligence returns markdown), labelled so it is never mistaken for a measurement. */
 export const AiText = ({ label, text }: { label: string; text: string }) => (
-  <div style={{ borderLeft: `3px solid ${Colors.Charts.Categorical.Color08.Default}`, paddingLeft: 12 }}>
+  <div style={{ borderLeft: `3px solid ${Colors.Charts.Categorical.Color08.Default}`, padding: "4px 8px 4px 12px" }}>
     <AiMark>{label}</AiMark>
     <Markdown>{text}</Markdown>
   </div>
