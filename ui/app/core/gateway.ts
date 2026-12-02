@@ -60,6 +60,9 @@ export async function requestAction(
   }
 
   if (d.effective === "approve") {
+    // One open request per action and target: concurrent agent runs must not ask the approver twice.
+    const open = (await store.listApprovals()).find((x) => x.status === "pending" && x.request.action === req.action && x.request.target === req.target);
+    if (open) return { outcome: "approval-requested", level: "L2", approval: open };
     const r = ruleFor(config, req.action);
     const approval: Approval = {
       id: newId("APR", now),

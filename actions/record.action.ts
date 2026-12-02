@@ -24,6 +24,7 @@ export interface RecordInput {
   category?: string;
   affectedUsers?: number | string;
   services?: string[];
+  startedAt?: string;
   incidentId?: string;
   postmortemId?: string;
   agent?: string;
@@ -54,6 +55,7 @@ export default async (input: RecordInput) => {
         category: input.category,
         affectedUsers: num(input.affectedUsers),
         services: input.services,
+        startedAt: input.startedAt && !Number.isNaN(Date.parse(input.startedAt)) ? new Date(input.startedAt).toISOString() : undefined,
       });
       await store.saveIncident(inc);
       await store.beat("incident-commander", { lastRunAt: now.toISOString(), lastOutcome: "success", lastMessage: `Opened ${inc.id} (${inc.severity})` });

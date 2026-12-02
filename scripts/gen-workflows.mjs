@@ -102,6 +102,7 @@ const workflows = [
           title: '{{ event()["event.name"] }}',
           category: '{{ event()["event.category"] }}',
           affectedUsers: '{{ event()["dt.davis.affected_users_count"] | default(0) }}',
+          startedAt: '{{ event()["event.start"] }}',
         },
         1,
         [],
@@ -215,7 +216,7 @@ const workflows = [
         DI_GEN,
         gen(
           "Write the summary of a blameless post-mortem.",
-          "From the incident journal, write the summary paragraph of a blameless post-mortem: what happened, for how long, the business impact, the cause, and how it was mitigated. Describe systems and decisions, never people; use roles instead of names. Maximum 120 words.",
+          "From the FACTS and the incident journal, write the summary paragraph of a blameless post-mortem: what happened, for how long, the business impact, the cause, and how it was mitigated. Quote durations and counts exactly as given in FACTS; never compute your own. Describe systems and decisions, never people; use roles instead of names. No heading. Maximum 120 words.",
           '{{ result("context")["context"] }}',
         ),
         2,

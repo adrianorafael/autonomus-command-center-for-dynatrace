@@ -133,3 +133,13 @@ describe("approval expiry", () => {
     expect((await store.getSloSnapshot())?.slos[0].freeze).toBe("none");
   });
 });
+
+describe("approval dedupe", () => {
+  it("returns the open request instead of asking twice", async () => {
+    const store = new AccStore(new MemoryKV());
+    const a = await requestAction(store, req({ action: "freeze-deployments", target: "Checkout" }));
+    const b = await requestAction(store, req({ action: "freeze-deployments", target: "Checkout" }));
+    expect(a.outcome === "approval-requested" && b.outcome === "approval-requested" && a.approval.id === b.approval.id).toBe(true);
+    expect((await store.listApprovals()).length).toBe(1);
+  });
+});

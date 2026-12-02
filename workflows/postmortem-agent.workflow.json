@@ -35,7 +35,7 @@
       "input": {
         "config": "disabled",
         "prompt": "Write the summary of a blameless post-mortem.",
-        "instruction": "From the incident journal, write the summary paragraph of a blameless post-mortem: what happened, for how long, the business impact, the cause, and how it was mitigated. Describe systems and decisions, never people; use roles instead of names. Maximum 120 words.",
+        "instruction": "From the FACTS and the incident journal, write the summary paragraph of a blameless post-mortem: what happened, for how long, the business impact, the cause, and how it was mitigated. Quote durations and counts exactly as given in FACTS; never compute your own. Describe systems and decisions, never people; use roles instead of names. No heading. Maximum 120 words.",
         "supplementary": "{{ result(\"context\")[\"context\"] }}",
         "autoTrim": true
       },

@@ -127,6 +127,15 @@ export async function postmortemContext(store: AccStore) {
   await store.savePostmortem(pm);
   pending.postmortemId = pm.id;
   await store.saveIncident(pending);
-  const context = pending.journal.map((e) => `${e.at} [${e.kind}] ${e.actor}: ${e.text}`).join("\n").slice(0, 12000);
+  // Computed facts first: the model should quote durations, not derive them from timestamps.
+  const mins = (from?: string, to?: string) => (from && to ? `${Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000))} minutes` : "unknown");
+  const facts = [
+    `FACTS (use these numbers exactly):`,
+    `Incident ${pending.id}, severity ${pending.severity}, lens ${pending.lens}, title "${pending.title}".`,
+    `Declared ${pending.declaredAt}; resolved ${pending.resolvedAt ?? "not yet"}; duration ${mins(pending.declaredAt, pending.resolvedAt)}; time to mitigate ${mins(pending.declaredAt, pending.mitigatedAt ?? pending.resolvedAt)}.`,
+    `Human decisions: ${pm.humanDecisions}. Business impact source: ${pm.impact.source}.`,
+    `JOURNAL:`,
+  ].join("\n");
+  const context = `${facts}\n${pending.journal.map((e) => `${e.at} [${e.kind}] ${e.actor}: ${e.text}`).join("\n")}`.slice(0, 12000);
   return { incidentId: pending.id, postmortemId: pm.id, context };
 }

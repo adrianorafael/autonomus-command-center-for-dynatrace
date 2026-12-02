@@ -41,7 +41,8 @@
         "displayId": "{{ event()[\"display_id\"] }}",
         "title": "{{ event()[\"event.name\"] }}",
         "category": "{{ event()[\"event.category\"] }}",
-        "affectedUsers": "{{ event()[\"dt.davis.affected_users_count\"] | default(0) }}"
+        "affectedUsers": "{{ event()[\"dt.davis.affected_users_count\"] | default(0) }}",
+        "startedAt": "{{ event()[\"event.start\"] }}"
       },
       "position": {
         "x": 0,

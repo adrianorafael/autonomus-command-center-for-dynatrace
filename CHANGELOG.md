@@ -3,6 +3,14 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.3.3] - 2026-12-02
+
+### Fixed
+- The Action Gateway keeps one open approval per action and target, so concurrent agent runs never ask twice.
+- Incidents record when Dynatrace detected the problem (`event.start`), so *detection to declaration* is filled.
+- The Post-mortem Agent receives computed durations and counts and is told to quote them, instead of deriving them
+  from timestamps (a draft had reported 81 minutes for a 21-minute incident).
+
 ## [0.3.2] - 2026-12-02
 
 ### Added
