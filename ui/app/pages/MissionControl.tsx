@@ -147,9 +147,12 @@ export const MissionControl = () => {
                     {ago(e.at)}
                   </Text>
                   <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
-                    <Text textStyle="small">
-                      <Strong>{agentName(e.actor)}</Strong> {e.level && <LevelChip level={e.level} />}
-                    </Text>
+                    <Flex gap={6} alignItems="center">
+                      <Text textStyle="small">
+                        <Strong>{agentName(e.actor)}</Strong>
+                      </Text>
+                      {e.level && <LevelChip level={e.level} />}
+                    </Flex>
                     <Text textStyle="small">{e.text}</Text>
                   </Flex>
                 </Flex>
