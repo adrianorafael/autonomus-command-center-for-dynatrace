@@ -128,7 +128,9 @@ export function decide(config: AccConfig, req: ActionRequest): GatewayDecision {
     effective: "approve",
     why:
       configured === "L3"
-        ? `Confidence ${Math.round((Number.isFinite(c) ? (c as number) : 0) * 100)}% is below the ${Math.round(config.minConfidenceToAct * 100)}% minimum, so a person approves.`
+        ? typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 1
+          ? `Confidence ${Math.round(c * 100)}% is below the ${Math.round(config.minConfidenceToAct * 100)}% minimum, so a person approves.`
+          : `Confidence is missing or not between 0 and 1, so a person approves.`
         : `Policy sets L2 for ${req.action} in ${req.environment}.`,
   };
 }

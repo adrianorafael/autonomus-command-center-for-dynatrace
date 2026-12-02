@@ -46,7 +46,7 @@ export function incidentId(now = new Date()): string {
   const d = now.toISOString().slice(0, 10).replace(/-/g, "");
   // Seconds of the day plus a random suffix: two problems opened in the same second never share a key.
   const sec = String(now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()).padStart(5, "0");
-  return `ACC-${d}-${sec}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+  return `ACC-${d}-${sec}${Math.random().toString(36).slice(2).padEnd(3, "0").slice(0, 3).toUpperCase()}`;
 }
 
 export function openIncident(config: AccConfig, p: ProblemInput, now = new Date()): Incident {
