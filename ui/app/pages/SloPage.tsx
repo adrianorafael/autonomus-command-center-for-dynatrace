@@ -96,14 +96,14 @@ export const SloPage = () => {
                 </Flex>
 
                 <Flex justifyContent="space-between" alignItems="flex-start" gap={16} flexWrap="wrap">
-                  <Flex gap={32} alignItems="flex-start" flexWrap="wrap">
-                    <Flex flexDirection="column" gap={0}>
+                  <Flex gap={24} alignItems="flex-start" flexWrap="wrap" style={{ paddingTop: 12 }}>
+                    <Flex flexDirection="column" gap={4}>
                       <Eyebrow>Budget left</Eyebrow>
-                      <Text style={{ fontSize: 52, lineHeight: "58px", fontWeight: 600, color: budgetTone(remaining) }}>{remaining === undefined ? "—" : `${Math.round(remaining)}%`}</Text>
+                      <Text style={{ fontSize: 52, lineHeight: "56px", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: budgetTone(remaining) }}>{remaining === undefined ? "—" : `${Math.round(remaining)}%`}</Text>
                     </Flex>
-                    <Flex flexDirection="column" gap={2}>
+                    <Flex flexDirection="column" gap={4}>
                       <Eyebrow>Runs out in</Eyebrow>
-                      <Text style={{ fontSize: 30, lineHeight: "40px", fontWeight: 600, color: projection.exhausted ? Colors.Text.Critical.Default : Colors.Text.Neutral.Default }}>
+                      <Text style={{ fontSize: 32, lineHeight: "56px", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: projection.exhausted ? Colors.Text.Critical.Default : Colors.Text.Neutral.Default }}>
                         {projection.exhausted ? "Exhausted" : projection.hoursLeft !== undefined ? formatHours(projection.hoursLeft) : "Not on course"}
                       </Text>
                       <Subtle>
@@ -120,14 +120,17 @@ export const SloPage = () => {
                   {(proposal || selected.freeze === "proposed" || selected.freeze === "active") && (
                     <div
                       style={{
-                        maxWidth: 360,
-                        padding: "10px 12px",
+                        maxWidth: 380,
+                        padding: 12,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 4,
                         borderRadius: 8,
                         border: `1px solid ${selected.freeze === "active" ? Colors.Border.Critical.Default : Colors.Border.Warning.Default}`,
                         background: selected.freeze === "active" ? Colors.Background.Container.Critical.Default : Colors.Background.Container.Warning.Default,
                       }}
                     >
-                      <Flex alignItems="center" gap={6}>
+                      <Flex alignItems="center" gap={8}>
                         <BlockIcon size="small" />
                         <Eyebrow>{selected.freeze === "active" ? "Deployment freeze active" : "SLO Agent proposal · L2"}</Eyebrow>
                       </Flex>
@@ -139,7 +142,7 @@ export const SloPage = () => {
                             : `Freeze deployments until the budget recovers. Waiting for ${selected.owner ?? "the application owner"}.`}
                       </Text>
                       {proposal && (
-                        <Button size="condensed" variant="accent" color="warning" onClick={() => navigate("/approvals")} style={{ marginTop: 6 }}>
+                        <Button size="condensed" variant="accent" color="warning" onClick={() => navigate("/approvals")} style={{ marginTop: 4, alignSelf: "flex-start" }}>
                           Open in Approvals
                         </Button>
                       )}
@@ -180,7 +183,7 @@ export const SloPage = () => {
         ) : (
           slos.some((s) => ["at-risk", "exhausted"].includes(riskOf(s))) && (
             <Panel title="SLO Agent notes" question="The workflow's prompt-generative-ai step writes a narrative here after each evaluation.">
-              <Flex flexDirection="column" gap={6}>
+              <Flex flexDirection="column" gap={8}>
                 {slos
                   .filter((s) => ["at-risk", "exhausted"].includes(riskOf(s)))
                   .map((s) => (
