@@ -1,7 +1,8 @@
 /**
  * Post-mortems — "What did we learn, and what are we changing?"
- * Blameless by construction: roles, never names. Reading order follows a document (Gestalt continuity):
- * summary → impact → timeline → cause → learnings → actions → suggested business events.
+ * Blameless by construction: roles, never names. The document is one reading column (Gestalt continuity):
+ * summary → timeline → cause → learnings → actions; business impact stays at the right because it is the
+ * first question of whoever opens a post-mortem, and the left rail carries the review state and contents.
  */
 import React from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -10,12 +11,14 @@ import { Heading, Paragraph, Text, Strong } from "@dynatrace/strato-components/t
 import { DataTable, type DataTableColumnDef } from "@dynatrace/strato-components/tables";
 import { Chip, MessageContainer } from "@dynatrace/strato-components/content";
 import { Button } from "@dynatrace/strato-components/buttons";
-import { ArrowLeftIcon } from "@dynatrace/strato-icons";
+import { AiIcon, ArrowLeftIcon, ClockIcon, DocumentIcon, IdeaIcon, LinkIcon, ListIcon, MagnifyingGlassIcon, ViewIcon, WarningIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { useAcc } from "../data/AccContext";
-import { LevelChip, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
-import { clock, dateTime, duration, num } from "../components/format";
-import type { Postmortem } from "../core/model";
+import { PageTitle, SeverityChip, Subtle, AiMark } from "../components/ui";
+import { dateTime, duration, money, num } from "../components/format";
+import { agentName } from "../core/agents";
+import type { Postmortem, PostmortemAction } from "../core/model";
+import { BizeventCard, dueDate, Eyebrow, FactRow, LessonCard, NumberedList, RailHeading, scrollToSection, Section, Timeline } from "../components/postmortem/parts";
 
 const STATUS = { draft: "neutral", "in-review": "warning", published: "success" } as const;
 
@@ -42,15 +45,37 @@ export const PostmortemsPage = () => {
   );
 };
 
-const List = ({ items, tone }: { items: string[]; tone?: string }) => (
-  <Flex flexDirection="column" gap={4}>
-    {items.length === 0 ? <Subtle>—</Subtle> : items.map((t) => <Text key={t} textStyle="small" style={{ color: tone }}>• {t}</Text>)}
-  </Flex>
-);
+const SECTIONS = [
+  { id: "pm-summary", label: "Summary", icon: <DocumentIcon /> },
+  { id: "pm-impact", label: "Impact", icon: <WarningIcon /> },
+  { id: "pm-timeline", label: "Timeline", icon: <ClockIcon /> },
+  { id: "pm-cause", label: "Root cause and factors", icon: <MagnifyingGlassIcon /> },
+  { id: "pm-learned", label: "What we learned", icon: <IdeaIcon /> },
+  { id: "pm-actions", label: "Corrective actions", icon: <ListIcon /> },
+  { id: "pm-bizevents", label: "Suggested business events", icon: <AiIcon /> },
+  { id: "pm-sources", label: "Sources", icon: <LinkIcon /> },
+] as const;
+
+const STATUS_TEXT = { draft: "Draft", "in-review": "In review", published: "Published" } as const;
+
+const actionColumns: DataTableColumnDef<PostmortemAction>[] = [
+  { id: "text", header: "Action", accessor: "text", width: "content", cell: ({ rowData }) => <Text textStyle="small-emphasized">{rowData.text}</Text> },
+  { id: "owner", header: "Owner (role)", accessor: "ownerRole", width: 150 },
+  { id: "due", header: "Due", accessor: "due", width: 90, cell: ({ rowData }) => <Text>{dueDate(rowData.due)}</Text> },
+  {
+    id: "ref",
+    header: "Record",
+    accessor: (a: PostmortemAction) => a.ref ?? "",
+    width: 150,
+    cell: ({ rowData }) => (rowData.ref ? <Text style={{ fontFamily: "monospace", color: Colors.Text.Primary.Default }}>{rowData.ref}</Text> : <Subtle>not registered</Subtle>),
+  },
+];
+
+const PRB = /\bPRB\d+\b/;
 
 export const PostmortemDoc = () => {
   const { id } = useParams();
-  const { postmortems } = useAcc();
+  const { postmortems, incidents, config, request } = useAcc();
   const navigate = useNavigate();
   const pm = postmortems.find((p) => p.id === id);
   if (!pm) {
@@ -63,91 +88,187 @@ export const PostmortemDoc = () => {
       </PageLayout.Content>
     );
   }
+  const inc = incidents.find((i) => i.id === pm.incidentId);
+  const problem = inc?.itsm.problem ?? pm.actions.map((a) => a.ref?.match(PRB)?.[0]).find(Boolean);
+  const itsmEntries = inc?.journal.filter((e) => e.kind === "itsm").length;
+  const impact = pm.impact;
+  const headline =
+    impact.revenueAtRisk !== undefined
+      ? { value: money(impact.revenueAtRisk), label: pm.demo ? "revenue at risk (scenario units, illustrative)" : "revenue at risk" }
+      : impact.affectedUsers !== undefined
+        ? { value: num(impact.affectedUsers), label: "users affected" }
+        : undefined;
+  const sourceChip =
+    impact.source === "bizevents" ? (
+      <Chip size="condensed" color="success">from bizevents</Chip>
+    ) : impact.source === "estimate" ? (
+      <Chip size="condensed" color="warning">estimated</Chip>
+    ) : (
+      <Chip size="condensed">not measured</Chip>
+    );
+
   return (
     <PageLayout.Content>
-      <Flex flexDirection="column" padding={24} gap={16}>
-        <Button onClick={() => navigate("/postmortems")} style={{ alignSelf: "flex-start" }}>
-          <Button.Prefix>
-            <ArrowLeftIcon />
-          </Button.Prefix>
-          Post-mortems
-        </Button>
-        <Grid gridTemplateColumns="minmax(0, 2.2fr) minmax(280px, 1fr)" gap={16}>
-          <Surface style={{ padding: 28, display: "flex", flexDirection: "column", gap: 16 }}>
-            <Flex flexDirection="column" gap={4}>
-              <Subtle>Blameless post-mortem · {dateTime(pm.createdAt)} · {pm.incidentId}</Subtle>
-              <Heading level={2}>{pm.title}</Heading>
-              <Flex gap={6}>
-                <Chip size="condensed" color={STATUS[pm.status]}>{pm.status}</Chip>
-                <Chip size="condensed">drafted by the Post-mortem Agent</Chip>
-              </Flex>
+      <Grid gridTemplateColumns="minmax(200px, 240px) minmax(0, 1fr) minmax(260px, 320px)" gap={16} padding={24} style={{ alignItems: "start" }}>
+        {/* Left rail: review state, table of contents, incident facts. */}
+        <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, position: "sticky", top: 0 }}>
+          <Button size="condensed" variant="default" onClick={() => navigate("/postmortems")} style={{ alignSelf: "flex-start" }}>
+            <Button.Prefix>
+              <ArrowLeftIcon />
+            </Button.Prefix>
+            All post-mortems
+          </Button>
+          <Flex flexDirection="column" gap={6}>
+            <span>
+              <Chip size="condensed" color={STATUS[pm.status]}>
+                <Chip.Prefix>
+                  <ViewIcon />
+                </Chip.Prefix>
+                {STATUS_TEXT[pm.status]}
+              </Chip>
+            </span>
+            <Subtle>
+              Drafted by the {agentName(pm.createdBy)} on {dateTime(pm.createdAt)}. People review and publish.
+            </Subtle>
+          </Flex>
+          <nav aria-label="Post-mortem sections">
+            <Flex flexDirection="column" gap={2}>
+              {SECTIONS.map((s) => {
+                const count = s.id === "pm-actions" ? pm.actions.length : s.id === "pm-bizevents" ? pm.suggestedBizevents.length : undefined;
+                return (
+                  <Button key={s.id} size="condensed" variant="default" width="full" onClick={() => scrollToSection(s.id)} style={{ justifyContent: "flex-start" }}>
+                    <Button.Prefix>{s.icon}</Button.Prefix>
+                    {count !== undefined ? `${s.label} · ${count}` : s.label}
+                  </Button>
+                );
+              })}
             </Flex>
+          </nav>
+          <Flex flexDirection="column" gap={8} style={{ borderTop: `1px solid ${Colors.Border.Neutral.Default}`, paddingTop: 12 }}>
+            <FactRow label="Incident">
+              {inc ? (
+                <Button size="condensed" color="primary" onClick={() => navigate(`/incidents/${inc.id}`)} aria-label="Open the incident in ACC" style={{ fontFamily: "monospace" }}>
+                  {inc.itsm.incident ?? inc.id}
+                </Button>
+              ) : (
+                <span style={{ fontFamily: "monospace" }}>{pm.incidentId}</span>
+              )}
+            </FactRow>
+            <FactRow label="Problem">{problem ? <span style={{ fontFamily: "monospace", color: Colors.Text.Primary.Default }}>{problem}</span> : "—"}</FactRow>
+            <FactRow label="Severity">{inc ? <SeverityChip severity={inc.severity} /> : "—"}</FactRow>
+            <FactRow label="Time to detect">{duration(pm.timeToDetectSec)}</FactRow>
+            <FactRow label="Time to mitigate">{duration(pm.timeToMitigateSec)}</FactRow>
+            <FactRow label="Human decisions">{pm.humanDecisions}</FactRow>
+          </Flex>
+        </Surface>
+
+        {/* The document: one reading column (Nielsen: aesthetic and minimalist design). */}
+        <Surface style={{ padding: 28, display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
+          <Section id="pm-summary" gap={12}>
+            <Eyebrow>Post-mortem · blameless · {new Date(pm.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric" })}</Eyebrow>
+            <Heading level={2}>{pm.title}</Heading>
             <MessageContainer variant="primary">
-              <MessageContainer.Description>This document describes systems and decisions, not people. Roles replace names.</MessageContainer.Description>
+              <MessageContainer.Description>This document describes systems and decisions. It does not point at people. Roles appear instead of names.</MessageContainer.Description>
             </MessageContainer>
             <Paragraph>
-              <AiMark>Summary (drafted with Dynatrace Intelligence). </AiMark>
+              <AiMark>Summary. </AiMark>
               {pm.summary}
             </Paragraph>
-            <Grid gridTemplateColumns="minmax(0, 1.2fr) minmax(0, 1fr)" gap={24}>
+          </Section>
+
+          <Grid gridTemplateColumns="repeat(auto-fit, minmax(260px, 1fr))" gap={24}>
+            <Section id="pm-timeline">
+              <Eyebrow>Timeline</Eyebrow>
+              <Timeline items={pm.timeline} />
+            </Section>
+            <Section id="pm-cause">
+              <Eyebrow>Root cause and contributing factors</Eyebrow>
+              <Text textStyle="small">
+                <Strong>Trigger: </Strong>
+                {pm.trigger}
+              </Text>
+              <Text textStyle="small">
+                <Strong>Cause: </Strong>
+                {pm.rootCause}
+              </Text>
+              <Strong>Factors</Strong>
+              <NumberedList items={pm.factors} />
+            </Section>
+          </Grid>
+
+          <Section id="pm-learned">
+            <Grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap={12}>
+              <LessonCard title="What went well" items={pm.wentWell} color="success" />
+              <LessonCard title="What went wrong" items={pm.wentWrong} color="critical" />
+              <LessonCard title="Where we got lucky" items={pm.lucky} color="warning" />
+            </Grid>
+          </Section>
+
+          <Section id="pm-actions">
+            <Eyebrow>Corrective actions</Eyebrow>
+            <DataTable data={pm.actions} rowId={(r) => r.text} fullWidth columns={actionColumns}>
+              <DataTable.EmptyState>No corrective action listed yet.</DataTable.EmptyState>
+            </DataTable>
+          </Section>
+        </Surface>
+
+        {/* Right rail: business impact first, because it is the first question of whoever opens a post-mortem. */}
+        <Flex flexDirection="column" gap={16} style={{ minWidth: 0 }}>
+          <section id="pm-impact" style={{ scrollMarginTop: 16 }}>
+            <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+              <RailHeading icon={<WarningIcon />} actions={sourceChip}>
+                Business impact
+              </RailHeading>
+              {headline ? (
+                <Flex alignItems="baseline" gap={8} flexWrap="wrap">
+                  <Text style={{ fontSize: 36, lineHeight: "42px", fontWeight: 700 }}>{headline.value}</Text>
+                  <Subtle>{headline.label}</Subtle>
+                </Flex>
+              ) : (
+                <Subtle>No impact figure was recorded for this incident.</Subtle>
+              )}
               <Flex flexDirection="column" gap={6}>
-                <Heading level={5}>Timeline</Heading>
-                {pm.timeline.map((t) => (
-                  <Flex key={t.at + t.text} gap={12} style={{ borderLeft: `3px solid ${t.key ? Colors.Border.Warning.Accent : Colors.Border.Neutral.Default}`, paddingLeft: 10 }}>
-                    <Text textStyle="small" style={{ minWidth: 64, fontVariantNumeric: "tabular-nums", color: Colors.Text.Neutral.Subdued }}>{clock(t.at)}</Text>
-                    <Text textStyle="small" style={{ fontWeight: t.key ? 600 : 400 }}>{t.text}</Text>
-                  </Flex>
-                ))}
+                {impact.ordersAtRisk !== undefined && <FactRow label="Orders at risk">{num(impact.ordersAtRisk)}</FactRow>}
+                {impact.failedOrders !== undefined && <FactRow label="Orders that failed">{num(impact.failedOrders)}</FactRow>}
+                {impact.affectedSessions !== undefined && <FactRow label="Sessions affected">{num(impact.affectedSessions)}</FactRow>}
+                {impact.affectedUsers !== undefined && headline?.label !== "users affected" && <FactRow label="Users affected">{num(impact.affectedUsers)}</FactRow>}
               </Flex>
-              <Flex flexDirection="column" gap={8}>
-                <Heading level={5}>Cause and contributing factors</Heading>
-                <Text textStyle="small"><Strong>Trigger: </Strong>{pm.trigger}</Text>
-                <Text textStyle="small"><Strong>Root cause: </Strong>{pm.rootCause}</Text>
-                <Strong>Factors</Strong>
-                <List items={pm.factors} />
-              </Flex>
-            </Grid>
-            <Grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap={12}>
-              <Surface style={{ padding: 12 }}><Text style={{ color: Colors.Text.Success.Default, fontWeight: 600 }}>What went well</Text><List items={pm.wentWell} /></Surface>
-              <Surface style={{ padding: 12 }}><Text style={{ color: Colors.Text.Critical.Default, fontWeight: 600 }}>What went wrong</Text><List items={pm.wentWrong} /></Surface>
-              <Surface style={{ padding: 12 }}><Text style={{ color: Colors.Text.Warning.Default, fontWeight: 600 }}>Where we got lucky</Text><List items={pm.lucky} /></Surface>
-            </Grid>
-            <Flex flexDirection="column" gap={6}>
-              <Heading level={5}>Corrective actions</Heading>
-              <DataTable data={pm.actions} rowId={(r) => r.text} fullWidth columns={[
-                { id: "text", header: "Action", accessor: "text", width: "content" },
-                { id: "owner", header: "Owner", accessor: "ownerRole", width: 160 },
-                { id: "due", header: "Due", accessor: "due", width: 110 },
-                { id: "ref", header: "Record", accessor: (a) => a.ref ?? "—", width: 150 },
-              ]}>
-                <DataTable.EmptyState>No action listed yet.</DataTable.EmptyState>
-              </DataTable>
-            </Flex>
-          </Surface>
-          <Flex flexDirection="column" gap={16}>
-            <Panel title="Business impact" question={pm.impact.source === "bizevents" ? "Measured from business events." : "Estimated: no business event measures it."}>
-              <Text style={{ fontSize: 28, fontWeight: 600 }}>{pm.impact.revenueAtRisk ? pm.impact.revenueAtRisk.toLocaleString("en-US") : num(pm.impact.affectedUsers)}</Text>
-              <Subtle>{pm.impact.revenueAtRisk ? "revenue at risk (scenario currency)" : "users affected"}</Subtle>
-              <Text textStyle="small">Sessions affected: {num(pm.impact.affectedSessions)}</Text>
-              <Text textStyle="small">Time to detect: {duration(pm.timeToDetectSec)}</Text>
-              <Text textStyle="small">Time to mitigate: {duration(pm.timeToMitigateSec)}</Text>
-              <Text textStyle="small">Human decisions: {pm.humanDecisions}</Text>
-            </Panel>
-            <Panel title="Suggested business events" question="Measure next time what we had to estimate this time." actions={<LevelChip level="L1" />}>
-              <Flex flexDirection="column" gap={12}>
-                {pm.suggestedBizevents.map((b) => (
-                  <Surface key={b.name} style={{ padding: 10, display: "flex", flexDirection: "column", gap: 4 }}>
-                    <Text style={{ fontFamily: "monospace", fontWeight: 600 }}>{b.name}</Text>
-                    <Text textStyle="small">{b.why}</Text>
-                    <Subtle>Source: {b.source}</Subtle>
-                  </Surface>
-                ))}
-                {pm.suggestedBizevents.length === 0 && <Subtle>Impact was measured; nothing to suggest.</Subtle>}
-              </Flex>
-            </Panel>
-          </Flex>
-        </Grid>
-      </Flex>
+              {impact.source !== "bizevents" && (
+                <MessageContainer variant="neutral">
+                  <MessageContainer.Description>
+                    {impact.source === "estimate" ? "These figures are estimated: no business event measures this outcome." : "Impact was not measured."}
+                  </MessageContainer.Description>
+                </MessageContainer>
+              )}
+            </Surface>
+          </section>
+
+          <section id="pm-bizevents" style={{ scrollMarginTop: 16 }}>
+            <Surface color="primary" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+              <RailHeading icon={<AiIcon />}>Suggested business events</RailHeading>
+              <Subtle>Measure next time what had to be estimated this time.</Subtle>
+              {pm.suggestedBizevents.map((b) => (
+                <BizeventCard key={b.name} event={b} incident={inc} config={config} request={request} />
+              ))}
+              {pm.suggestedBizevents.length === 0 && <Subtle>Impact was measured; nothing to suggest.</Subtle>}
+            </Surface>
+          </section>
+
+          <section id="pm-sources" style={{ scrollMarginTop: 16 }}>
+            <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+              <RailHeading icon={<LinkIcon />}>Sources</RailHeading>
+              <FactRow label="Incident journal (ACC)">{inc ? `${num(inc.journal.length)} entries` : "—"}</FactRow>
+              <FactRow label="ITSM journal entries">{itsmEntries !== undefined ? num(itsmEntries) : "—"}</FactRow>
+              <FactRow label="Timeline items">{num(pm.timeline.length)}</FactRow>
+              {inc?.humanWarRoom && (
+                <FactRow label={`Human war room (${inc.humanWarRoom.provider})`}>
+                  {inc.humanWarRoom.joinedRoles.length} role{inc.humanWarRoom.joinedRoles.length === 1 ? "" : "s"}
+                </FactRow>
+              )}
+            </Surface>
+          </section>
+        </Flex>
+      </Grid>
     </PageLayout.Content>
   );
 };

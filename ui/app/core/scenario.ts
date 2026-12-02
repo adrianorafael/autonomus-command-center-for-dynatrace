@@ -66,6 +66,7 @@ export function buildScenario(now = new Date()) {
       je(ago(now, 3, 38), { kind: "approval", actor: "action-gateway", level: "L2", ref: "APR-DEMO-1", text: "Approval requested from Application owner: Turn a feature flag off on new-pricing-engine." }),
       je(ago(now, 3, 30), { kind: "itsm", actor: "governance-agent", level: "L3", ref: "CHG0031902", text: "Emergency change CHG0031902 drafted for the flag change." }),
       je(ago(now, 1, 10), { kind: "agent", actor: "slo-agent", level: "L1", text: "Checkout availability SLO burned 41% of the monthly budget in 8 minutes. Freeze proposal prepared." }),
+      je(ago(now, 0, 50), { kind: "agent", actor: "governance-agent", level: "L1", text: "Recommends: Create the ITSM problem on pricing-engine. A post-mortem will list corrective actions; the record opens at closure." }),
     ],
     demo: true,
   };
@@ -88,7 +89,7 @@ export function buildScenario(now = new Date()) {
     commander: "incident-commander",
     hypotheses: [{ id: "h-demo-9", agent: "sre-agent", text: "Index rebuild job overlapping with peak traffic.", confidence: 0.86, status: "confirmed", evidence: ["CPU 92% on search nodes during the rebuild"] }],
     agents: [{ id: "incident-commander", state: "done" }, { id: "sre-agent", state: "done" }],
-    itsm: { system: "servicenow", incident: "INC0045098", lastSyncAt: ago(now, 268) },
+    itsm: { system: "servicenow", incident: "INC0045098", problem: "PRB0009120", lastSyncAt: ago(now, 268) },
     journal: [
       je(ago(now, 300), { kind: "signal", actor: "dynatrace", text: "Problem detected: response time degradation on search-api." }),
       je(ago(now, 298), { kind: "agent", actor: "incident-commander", level: "L3", text: "Incident opened as P3 (NOC lens)." }),
