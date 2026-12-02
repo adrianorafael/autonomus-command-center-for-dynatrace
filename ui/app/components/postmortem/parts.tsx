@@ -54,7 +54,7 @@ export const Timeline = ({ items }: { items: Postmortem["timeline"] }) => (
             {!last && <span style={{ flex: 1, width: 2, minHeight: 12, background: Colors.Border.Neutral.Default }} />}
           </Flex>
           <Flex gap={8} style={{ paddingBottom: last ? 0 : 8, minWidth: 0 }}>
-            <Text textStyle="small" style={{ fontFamily: "monospace", fontWeight: 600, flex: "none" }}>
+            <Text textStyle="small" style={{ fontFamily: "monospace", fontWeight: 600, flex: "none", fontVariantNumeric: "tabular-nums" }}>
               {clock(t.at)}
             </Text>
             <Text textStyle="small" style={{ fontWeight: t.key ? 600 : 400, overflowWrap: "anywhere" }}>
@@ -99,7 +99,7 @@ export const NumberedList = ({ items }: { items: string[] }) => (
 
 /** One of the three lesson columns. Same anatomy, different colour and label (Gestalt similarity). */
 export const LessonCard = ({ title, items, color }: { title: string; items: string[]; color: "success" | "critical" | "warning" }) => (
-  <Surface color={color} style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+  <Surface color={color} style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
     <Eyebrow tone={Colors.Text[color === "success" ? "Success" : color === "critical" ? "Critical" : "Warning"].Default}>{title}</Eyebrow>
     {items.length === 0 ? <Subtle>Nothing listed yet.</Subtle> : <Text textStyle="small">{items.join(" ")}</Text>}
   </Surface>
@@ -110,7 +110,7 @@ export const FactRow = ({ label, children }: { label: string; children: React.Re
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
       {label}
     </Text>
-    <Text textStyle="small-emphasized" style={{ textAlign: "right" }}>
+    <Text textStyle="small-emphasized" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
       {children}
     </Text>
   </Flex>
@@ -170,19 +170,17 @@ export const BizeventCard = ({
     }
   };
   return (
-    <Surface style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+    <Surface style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
       <Text style={{ fontFamily: "monospace", fontWeight: 600, overflowWrap: "anywhere" }}>{event.name}</Text>
       <Text textStyle="small">{event.why}</Text>
-      <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
-        <Subtle>
-          Source: <span style={{ fontFamily: "monospace" }}>{event.source}</span>
-        </Subtle>
-        <Flex alignItems="center" gap={6}>
-          <LevelChip level={level} />
-          <Button size="condensed" onClick={() => void onClick()} loading={busy} disabled={!incident}>
-            {verb}
-          </Button>
-        </Flex>
+      <Subtle>
+        Source: <span style={{ fontFamily: "monospace" }}>{event.source}</span>
+      </Subtle>
+      <Flex justifyContent="space-between" alignItems="center" gap={8} style={{ borderTop: `1px solid ${Colors.Border.Neutral.Default}`, paddingTop: 8 }}>
+        <LevelChip level={level} long />
+        <Button size="condensed" variant="emphasized" onClick={() => void onClick()} loading={busy} disabled={!incident}>
+          {verb}
+        </Button>
       </Flex>
       {!incident && <Subtle>The incident record is no longer in ACC, so the request has nothing to attach to.</Subtle>}
     </Surface>
@@ -191,7 +189,7 @@ export const BizeventCard = ({
 
 export const RailHeading = ({ icon, children, actions }: { icon: React.ReactNode; children: React.ReactNode; actions?: React.ReactNode }) => (
   <Flex justifyContent="space-between" alignItems="center" gap={8}>
-    <Flex alignItems="center" gap={6}>
+    <Flex alignItems="center" gap={8}>
       {icon}
       <Heading level={5}>{children}</Heading>
     </Flex>

@@ -18,7 +18,7 @@ export const Mono = ({ children, tone }: { children: React.ReactNode; tone?: str
 export const Dot = ({ tone, children }: { tone: "success" | "warning" | "critical" | "neutral"; children: React.ReactNode }) => {
   const color = tone === "neutral" ? Colors.Text.Neutral.Subdued : Colors.Text[tone === "success" ? "Success" : tone === "warning" ? "Warning" : "Critical"].Default;
   return (
-    <Flex alignItems="center" gap={6} style={{ minWidth: 0 }}>
+    <Flex alignItems="center" gap={8} style={{ minWidth: 0 }}>
       <span aria-hidden style={{ width: 7, height: 7, borderRadius: "50%", background: color, flex: "none" }} />
       <Text textStyle="small" style={{ color }}>
         {children}
@@ -41,19 +41,19 @@ export const Lane = ({
   footer?: React.ReactNode;
   children: React.ReactNode;
 }) => (
-  <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+  <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
     <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
-      <Flex alignItems="center" gap={6}>
+      <Flex alignItems="center" gap={8}>
         {icon}
         <Heading level={5}>{title}</Heading>
       </Flex>
       <Subtle>{practice}</Subtle>
     </Flex>
-    <Flex flexDirection="column" gap={8} style={{ flex: 1 }}>
+    <Flex flexDirection="column" gap={8} style={{ flex: 1, minWidth: 0 }}>
       {children}
     </Flex>
     {footer && (
-      <Flex alignItems="center" justifyContent="space-between" gap={8} flexWrap="wrap" style={{ borderTop: `1px solid ${Colors.Border.Neutral.Default}`, paddingTop: 10 }}>
+      <Flex alignItems="center" justifyContent="space-between" gap={8} flexWrap="wrap" style={{ borderTop: `1px solid ${Colors.Border.Neutral.Default}`, paddingTop: 12 }}>
         {footer}
       </Flex>
     )}
@@ -99,7 +99,7 @@ export const RecordCard = ({
 export const CardHead = ({ number, children }: { number: React.ReactNode; children?: React.ReactNode }) => (
   <Flex alignItems="center" gap={8} flexWrap="wrap">
     {number}
-    <Flex alignItems="center" gap={6} flexWrap="wrap" style={{ marginLeft: "auto" }}>
+    <Flex alignItems="center" gap={8} flexWrap="wrap" style={{ marginLeft: "auto" }}>
       {children}
     </Flex>
   </Flex>
@@ -112,8 +112,8 @@ export const CardTitle = ({ children, dim }: { children: React.ReactNode; dim?: 
 );
 
 export const MetaLine = ({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) => (
-  <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued, minWidth: 0 }}>
-    {icon}
+  <Flex alignItems="flex-start" gap={8} style={{ color: Colors.Text.Neutral.Subdued, minWidth: 0 }}>
+    {icon && <span style={{ display: "inline-flex", flex: "none", marginTop: 1 }}>{icon}</span>}
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, overflowWrap: "anywhere" }}>
       {children}
     </Text>
@@ -127,7 +127,7 @@ export const EmptyCard = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const InfoNote = ({ children }: { children: React.ReactNode }) => (
-  <Flex gap={8} alignItems="flex-start" style={{ padding: 10, border: `1px dashed ${Colors.Border.Neutral.Default}`, borderRadius: 8, color: Colors.Text.Neutral.Subdued }}>
+  <Flex gap={8} alignItems="flex-start" style={{ padding: 12, border: `1px dashed ${Colors.Border.Neutral.Default}`, borderRadius: 8, color: Colors.Text.Neutral.Subdued }}>
     <InformationIcon style={{ flex: "none", marginTop: 2 }} />
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
       {children}
