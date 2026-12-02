@@ -1,0 +1,78 @@
+{
+  "title": "ACC · SLO Agent",
+  "description": "Evaluates every SLO through the SLO API, ranks error budget burn, proposes a deployment freeze (L2, owner approval) for at-risk SLOs and explains them with Dynatrace Intelligence. Every 30 minutes. [acc-workflows v1]",
+  "isPrivate": false,
+  "type": "STANDARD",
+  "hourlyExecutionLimit": 10,
+  "trigger": {
+    "schedule": {
+      "isActive": true,
+      "trigger": {
+        "type": "interval",
+        "intervalMinutes": 30
+      },
+      "rule": null,
+      "filterParameters": {}
+    }
+  },
+  "tasks": {
+    "evaluate_slos": {
+      "name": "evaluate_slos",
+      "action": "my.autonomous.command.center:evaluate",
+      "input": {
+        "step": "slo"
+      },
+      "position": {
+        "x": 0,
+        "y": 1
+      },
+      "predecessors": [],
+      "description": "SLO API evaluation, burn rate and freeze proposals"
+    },
+    "explain": {
+      "name": "explain",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Explain the SLO status to the application owners.",
+        "instruction": "For each SLO that is at risk or exhausted, explain in one or two sentences what the numbers mean and why a deployment freeze is or is not proposed. End with one sentence on the healthiest SLOs. Plain English.",
+        "supplementary": "{{ result(\"evaluate_slos\")[\"summary\"] }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 2
+      },
+      "predecessors": [
+        "evaluate_slos"
+      ],
+      "conditions": {
+        "states": {
+          "evaluate_slos": "SUCCESS"
+        }
+      },
+      "description": "Dynatrace Intelligence explains the evaluation"
+    },
+    "save_explanation": {
+      "name": "save_explanation",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "attach-summary",
+        "target": "slo",
+        "text": "{{ result(\"explain\")[\"text\"] }}"
+      },
+      "position": {
+        "x": 0,
+        "y": 3
+      },
+      "predecessors": [
+        "explain"
+      ],
+      "conditions": {
+        "states": {
+          "explain": "SUCCESS"
+        }
+      }
+    }
+  }
+}

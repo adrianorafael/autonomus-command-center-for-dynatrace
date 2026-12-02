@@ -1,0 +1,80 @@
+{
+  "title": "ACC · Governance Agent",
+  "description": "Keeps ITIL records in the customer's ITSM: an incident for every ACC incident (simulated until a ServiceNow or Jira connection is configured). Writes work notes with Dynatrace Intelligence. Every 5 minutes. [acc-workflows v1]",
+  "isPrivate": false,
+  "type": "STANDARD",
+  "hourlyExecutionLimit": 15,
+  "trigger": {
+    "schedule": {
+      "isActive": true,
+      "trigger": {
+        "type": "interval",
+        "intervalMinutes": 5
+      },
+      "rule": null,
+      "filterParameters": {}
+    }
+  },
+  "tasks": {
+    "sync": {
+      "name": "sync",
+      "action": "my.autonomous.command.center:evaluate",
+      "input": {
+        "step": "governance"
+      },
+      "position": {
+        "x": 0,
+        "y": 1
+      },
+      "predecessors": [],
+      "description": "Creates missing ITSM incidents through the Action Gateway"
+    },
+    "work_note": {
+      "name": "work_note",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Write an ITSM work note.",
+        "instruction": "Write one short ITSM work note summarizing how many incident records were created in this sync and why ACC keeps official records in the ITSM.",
+        "supplementary": "{{ result(\"sync\") }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 2
+      },
+      "predecessors": [
+        "sync"
+      ],
+      "conditions": {
+        "states": {
+          "sync": "SUCCESS"
+        },
+        "custom": "{{ result(\"sync\")[\"created\"] > 0 }}"
+      },
+      "description": "Dynatrace Intelligence writes the work note when records were created"
+    },
+    "heartbeat": {
+      "name": "heartbeat",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "heartbeat",
+        "agent": "governance-agent",
+        "outcome": "success",
+        "message": "ITSM sync: {{ result(\"sync\")[\"created\"] }} incident record(s) created"
+      },
+      "position": {
+        "x": 0,
+        "y": 3
+      },
+      "predecessors": [
+        "sync"
+      ],
+      "conditions": {
+        "states": {
+          "sync": "SUCCESS"
+        }
+      }
+    }
+  }
+}

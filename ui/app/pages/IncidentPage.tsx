@@ -9,7 +9,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { PageLayout, Flex, Grid, Surface } from "@dynatrace/strato-components/layouts";
 import { Heading, Text, Strong } from "@dynatrace/strato-components/typography";
 import { Button } from "@dynatrace/strato-components/buttons";
-import { Chip, ProgressBar } from "@dynatrace/strato-components/content";
+import { Chip, Markdown, ProgressBar } from "@dynatrace/strato-components/content";
 import { ToggleButtonGroup } from "@dynatrace/strato-components/forms";
 import { showToast } from "@dynatrace/strato-components/notifications";
 import { ArrowLeftIcon, CheckmarkIcon, XmarkIcon } from "@dynatrace/strato-icons";
@@ -225,7 +225,7 @@ export const IncidentPage = () => {
                       <Subtle>{e.kind}</Subtle>
                       {e.ref && <Subtle>· {e.ref}</Subtle>}
                     </Flex>
-                    <Text>{e.text}</Text>
+                    {e.kind === "comms" && isMachineActor(e.actor) && e.text.length > 160 ? <Markdown>{e.text}</Markdown> : <Text>{e.text}</Text>}
                     {typeof e.confidence === "number" && <Subtle>confidence {Math.round(e.confidence * 100)}%</Subtle>}
                   </Flex>
                 </Flex>

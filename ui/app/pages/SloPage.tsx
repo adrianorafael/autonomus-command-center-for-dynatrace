@@ -13,7 +13,7 @@ import { Chip } from "@dynatrace/strato-components/content";
 import { Button } from "@dynatrace/strato-components/buttons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { useAcc } from "../data/AccContext";
-import { Kpi, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
+import { AiText, Kpi, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
 import { ago } from "../components/format";
 import { riskOf, type SloRisk } from "../core/slo";
 import type { SloStatus } from "../core/model";
@@ -78,9 +78,7 @@ export const SloPage = () => {
           </Panel>
           <Panel title="SLO Agent explanation" question="Why are these at risk, and what does the agent propose?">
             {slo?.summary ? (
-              <Text>
-                <AiMark>Dynatrace Intelligence:</AiMark> {slo.summary}
-              </Text>
+              <AiText label="SLO Agent · Dynatrace Intelligence" text={slo.summary} />
             ) : (
               <Flex flexDirection="column" gap={8}>
                 {slos

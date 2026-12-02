@@ -1,0 +1,80 @@
+{
+  "title": "ACC · Post-mortem Agent",
+  "description": "Drafts a blameless post-mortem for each resolved ACC incident: structure from the journal, narrative from Dynatrace Intelligence, business events suggested when impact was only estimated. Hourly. [acc-workflows v1]",
+  "isPrivate": false,
+  "type": "STANDARD",
+  "hourlyExecutionLimit": 4,
+  "trigger": {
+    "schedule": {
+      "isActive": true,
+      "trigger": {
+        "type": "interval",
+        "intervalMinutes": 60
+      },
+      "rule": null,
+      "filterParameters": {}
+    }
+  },
+  "tasks": {
+    "context": {
+      "name": "context",
+      "action": "my.autonomous.command.center:evaluate",
+      "input": {
+        "step": "postmortem"
+      },
+      "position": {
+        "x": 0,
+        "y": 1
+      },
+      "predecessors": [],
+      "description": "Drafts the structure and returns the incident journal"
+    },
+    "narrative": {
+      "name": "narrative",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Write the summary of a blameless post-mortem.",
+        "instruction": "From the incident journal, write the summary paragraph of a blameless post-mortem: what happened, for how long, the business impact, the cause, and how it was mitigated. Describe systems and decisions, never people; use roles instead of names. Maximum 120 words.",
+        "supplementary": "{{ result(\"context\")[\"context\"] }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 2
+      },
+      "predecessors": [
+        "context"
+      ],
+      "conditions": {
+        "states": {
+          "context": "SUCCESS"
+        },
+        "custom": "{{ result(\"context\")[\"incidentId\"] != \"\" }}"
+      },
+      "description": "Dynatrace Intelligence writes the narrative"
+    },
+    "save": {
+      "name": "save",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "attach-summary",
+        "target": "postmortem",
+        "postmortemId": "{{ result(\"context\")[\"postmortemId\"] }}",
+        "text": "{{ result(\"narrative\")[\"text\"] }}"
+      },
+      "position": {
+        "x": 0,
+        "y": 3
+      },
+      "predecessors": [
+        "narrative"
+      ],
+      "conditions": {
+        "states": {
+          "narrative": "SUCCESS"
+        }
+      }
+    }
+  }
+}

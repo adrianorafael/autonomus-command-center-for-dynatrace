@@ -11,7 +11,7 @@ import { Chip } from "@dynatrace/strato-components/content";
 import { CheckmarkIcon, WarningIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { useAcc } from "../data/AccContext";
-import { LevelChip, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
+import { AiText, LevelChip, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
 import { ago } from "../components/format";
 
 const LABEL: Record<string, string> = { HOST: "Hosts", PROCESS: "Processes", SERVICE: "Services", FRONTEND: "Frontends", K8S_CLUSTER: "K8s clusters", SYNTHETIC_LOCATION: "Synthetic locations", CREDENTIAL_VAULT_ENTRY: "Vault entries", slos: "SLOs", bizeventProviders: "Bizevent providers" };
@@ -33,9 +33,7 @@ export const CoveragePage = () => {
               <GaugeChart.Label>covered</GaugeChart.Label>
             </GaugeChart>
             {coverage?.summary && (
-              <Text textStyle="small">
-                <AiMark>Coverage Agent:</AiMark> {coverage.summary}
-              </Text>
+              <AiText label="Coverage Agent · Dynatrace Intelligence" text={coverage.summary} />
             )}
           </Panel>
           <Panel title="What Dynatrace sees" question="Monitored entities and signals behind the score.">

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Autonomous Command Center for Dynatrace</title>
+  <meta name="description" content="An autonomous NOC built as a Dynatrace App: agents built on Workflows and Dynatrace Intelligence run incidents, people approve." />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <style>
+    :root {
+      --bg: #0b0b16; --bg-elev: #12121f; --bg-card: #16162a; --border: #262640;
+      --text: #e7e7f0; --text-dim: #a0a0b8; --text-faint: #6b6b85;
+      --blue: #1496ff; --green: #b4dc00; --purple: #8a4fd0;
+      --critical: #ff6b6b; --warning: #ffc043;
+      --radius: 14px; --maxw: 1080px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font-family: "SF Mono", "Fira Code", Menlo, Consolas, monospace; font-size: 0.88em;
+      background: #1d1d33; padding: 2px 6px; border-radius: 6px; color: #c9d7ff; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+    nav { position: sticky; top: 0; z-index: 50; background: rgba(11,11,22,0.85);
+      backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand img { width: 30px; height: 30px; display: block; }
+    .nav-links { display: flex; gap: 20px; align-items: center; }
+    .nav-links a { color: var(--text-dim); font-size: 0.88rem; font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-gh { border: 1px solid var(--border); padding: 7px 14px; border-radius: 8px;
+      color: var(--text) !important; background: var(--bg-card); }
+    .nav-gh:hover { border-color: var(--blue); text-decoration: none !important; }
+    @media (max-width: 860px) { .nav-links a:not(.nav-gh) { display: none; } }
+
+    header.hero { padding: 84px 0 56px; position: relative; overflow: hidden; }
+    header.hero::before { content: ""; position: absolute; top: -160px; left: 50%;
+      transform: translateX(-50%); width: 900px; height: 500px; pointer-events: none;
+      background: radial-gradient(circle, rgba(20,150,255,0.16), transparent 62%); }
+    .hero-inner { position: relative; text-align: center; }
+    .eyebrow { display: inline-block; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--green); border: 1px solid var(--border); background: var(--bg-card);
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 22px; font-weight: 600; }
+    h1 { font-size: clamp(2.1rem, 6vw, 3.4rem); line-height: 1.1; font-weight: 800;
+      letter-spacing: -0.02em; margin-bottom: 18px; }
+    h1 .grad { background: linear-gradient(120deg, var(--blue), var(--green) 55%, var(--purple));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { font-size: clamp(1rem, 2.4vw, 1.22rem); color: var(--text-dim);
+      max-width: 680px; margin: 0 auto 30px; }
+    .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 46px; }
+    .btn { padding: 12px 22px; border-radius: 10px; font-weight: 600; font-size: 0.95rem;
+      border: 1px solid var(--border); transition: transform .12s, border-color .12s; }
+    .btn:hover { transform: translateY(-2px); text-decoration: none; }
+    .btn-primary { background: linear-gradient(120deg, var(--blue), #0f6fd0); color: #fff !important; border-color: transparent; }
+    .btn-ghost { background: var(--bg-card); color: var(--text) !important; }
+    .btn-ghost:hover { border-color: var(--blue); }
+
+    .stats { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px 26px; min-width: 150px; }
+    .stat .num { font-size: 1.6rem; font-weight: 800;
+      background: linear-gradient(120deg, var(--blue), var(--green));
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .stat .lbl { font-size: 0.82rem; color: var(--text-dim); margin-top: 2px; }
+
+    .disclaimer { max-width: var(--maxw); margin: 12px auto 0; padding: 16px 20px;
+      background: rgba(255,192,67,0.07); border: 1px solid rgba(255,192,67,0.32);
+      border-radius: var(--radius); color: var(--text-dim); font-size: 0.9rem; }
+    .disclaimer strong { color: var(--warning); }
+
+    section { padding: 64px 0; border-top: 1px solid var(--border); }
+    .sec-head { text-align: center; margin-bottom: 42px; }
+    .sec-head h2 { font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 800; letter-spacing: -0.02em; }
+    .sec-head p { color: var(--text-dim); margin-top: 10px; max-width: 640px; margin-left: auto; margin-right: auto; }
+    .kicker { color: var(--green); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.08em;
+      text-transform: uppercase; display: block; margin-bottom: 8px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; transition: transform .14s, border-color .14s; }
+    .card:hover { transform: translateY(-3px); border-color: #34345a; }
+    .card .ico { font-size: 1.5rem; margin-bottom: 12px; display: block; }
+    .card h3 { font-size: 1.06rem; margin-bottom: 8px; font-weight: 700; }
+    .card p { color: var(--text-dim); font-size: 0.92rem; }
+    .card .meta { margin-top: 12px; font-size: 0.78rem; color: var(--text-faint);
+      border-top: 1px solid var(--border); padding-top: 10px; }
+
+    .behaviors { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .beh { background: var(--bg-card); border: 1px solid var(--border); border-left: 3px solid var(--blue);
+      border-radius: var(--radius); padding: 20px 22px; }
+    .beh h3 { font-size: 1rem; margin-bottom: 8px; }
+    .beh p { color: var(--text-dim); font-size: 0.9rem; }
+    .beh.b-green { border-left-color: var(--green); }
+    .beh.b-purple { border-left-color: var(--purple); }
+    .beh.b-warn { border-left-color: var(--warning); }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 13px 18px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--bg-elev); font-weight: 600; font-size: 0.82rem;
+      text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:last-child td { border-bottom: none; }
+    .tag { display: inline-block; font-size: 0.72rem; padding: 2px 9px; border-radius: 999px;
+      font-weight: 600; white-space: nowrap; }
+    .tag.red { background: rgba(255,107,107,0.15); color: var(--critical); }
+    .tag.green { background: rgba(180,220,0,0.14); color: var(--green); }
+    .tag.dim { background: #22223a; color: var(--text-dim); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .chip { background: var(--bg-card); border: 1px solid var(--border); border-radius: 999px;
+      padding: 8px 16px; font-size: 0.88rem; color: var(--text-dim); font-weight: 500; }
+    .chip b { color: var(--text); font-weight: 600; }
+
+    pre { background: #0d0d18; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; overflow-x: auto; font-size: 0.86rem; line-height: 1.7;
+      font-family: "SF Mono", "Fira Code", Menlo, Consolas, monospace; color: #c9d7ff; }
+    pre .c { color: var(--text-faint); }
+    pre .k { color: var(--green); }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+    .note { color: var(--text-dim); font-size: 0.9rem; margin-top: 18px; }
+    .callout { background: rgba(20,150,255,0.06); border: 1px solid rgba(20,150,255,0.3);
+      border-radius: var(--radius); padding: 14px 18px; font-size: 0.88rem; color: var(--text-dim); margin-top: 18px; }
+    ul.tick { list-style: none; margin-top: 10px; }
+    ul.tick li { padding-left: 26px; position: relative; margin-bottom: 8px; color: var(--text-dim); font-size: 0.92rem; }
+    ul.tick li::before { content: "→"; position: absolute; left: 0; color: var(--green); font-weight: 700; }
+
+    footer { border-top: 1px solid var(--border); padding: 40px 0; text-align: center;
+      color: var(--text-faint); font-size: 0.88rem; }
+    footer a { color: var(--text-dim); }
+    footer .fnote { margin-top: 10px; font-size: 0.8rem; max-width: 560px; margin-left: auto; margin-right: auto; }
+    .two-col > * { min-width: 0; }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .shot { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .shot img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+    .shot div { padding: 12px 16px; font-size: 0.88rem; color: var(--text-dim); }
+    .shot b { color: var(--text); }
+    .hero-shot { margin-top: 10px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+    .hero-shot img { display: block; width: 100%; height: auto; }
+    .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; counter-reset: s; }
+    .flow div { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; font-size: .86rem; color: var(--text-dim); position: relative; }
+    .flow div b { display: block; color: var(--text); margin-bottom: 4px; }
+    .flow div.ai { border-top: 3px solid var(--purple); }
+    .flow div.human { border-top: 3px solid var(--warning); }
+    .flow div.sys { border-top: 3px solid var(--blue); }
+    .lvl { display: inline-block; font-weight: 700; font-size: .78rem; padding: 2px 8px; border-radius: 6px; margin-right: 6px; }
+    .l0 { background: #22223a; color: var(--text-dim); } .l1 { background: rgba(20,150,255,.15); color: var(--blue); }
+    .l2 { background: rgba(255,192,67,.16); color: var(--warning); } .l3 { background: rgba(180,220,0,.14); color: var(--green); }
+  </style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="brand" href="#top"><img src="icon.svg" alt="" /> Autonomous Command Center</a>
+  <div class="nav-links">
+    <a href="#features">Features</a><a href="#agents">Agents</a><a href="#autonomy">Autonomy</a><a href="#cost">Cost</a><a href="#quickstart">Quick start</a><a href="#troubleshooting">Troubleshooting</a>
+    <a class="nav-gh" href="https://github.com/adrianorafael/autonomus-command-center-for-dynatrace">GitHub ↗</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap hero-inner">
+  <span class="eyebrow">Dynatrace App · v0.2.2 · study version</span>
+  <h1><span class="grad">Autonomous</span> Command Center for Dynatrace</h1>
+  <p class="subtitle">An autonomous NOC inside Dynatrace. Agents built on Workflows and Dynatrace Intelligence run the incidents. People watch, approve what only a person should approve, and join the war room when it is needed.</p>
+  <div class="cta">
+    <a class="btn btn-primary" href="#quickstart">Install it</a>
+    <a class="btn btn-ghost" href="https://github.com/adrianorafael/autonomus-command-center-for-dynatrace">View the source</a>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="num">5</div><div class="lbl">agent workflows</div></div>
+    <div class="stat"><div class="num">4</div><div class="lbl">autonomy levels</div></div>
+    <div class="stat"><div class="num">1</div><div class="lbl">exit for side effects</div></div>
+    <div class="stat"><div class="num">9</div><div class="lbl">screens + help</div></div>
+  </div>
+  <div class="hero-shot"><img src="assets/screenshots/mission-control.png" alt="Mission Control with incidents in progress, approvals waiting and the agents' activity" /></div>
+</div></header>
+
+<div class="wrap"><div class="disclaimer">
+  <strong>⚠️ Disclaimer.</strong> This app is provided by the developer with <strong>no affiliation with Dynatrace</strong> and <strong>no responsibility</strong> for any failures, issues, or consumption of resources and licenses. It is a <strong>study version with no official support</strong>. Deciding to download and install it in your environment is <strong>at the user's own risk</strong>. You are equally free to improve and expand its features.
+</div></div>
+
+<section id="features"><div class="wrap">
+  <div class="sec-head"><span class="kicker">What it does</span><h2>The human watches; the human does not operate</h2>
+  <p>Screenshots show the built-in demonstration scenario (offline preview). Inside Dynatrace the same screens read App State, live problems and SLOs.</p></div>
+  <div class="shots">
+    <div class="shot"><img src="assets/screenshots/incident-war-room.png" alt="Incident and agents' war room" loading="lazy" /><div><b>Agents' war room.</b> Who is working, the journal of agents and people with the autonomy level of every action, hypotheses with confidence, approvals decided in place.</div></div>
+    <div class="shot"><img src="assets/screenshots/approvals.png" alt="Approvals inbox" loading="lazy" /><div><b>Approvals.</b> One inbox for every L2 request: action, target, environment, risk, requester, confidence, deadline, and the audit trail.</div></div>
+    <div class="shot"><img src="assets/screenshots/slos.png" alt="SLOs and error budgets" loading="lazy" /><div><b>SLOs.</b> Burn ranking, budget left, freeze state and the SLO Agent's explanation. Freezes are proposed; the owner approves.</div></div>
+    <div class="shot"><img src="assets/screenshots/governance.png" alt="ITIL governance" loading="lazy" /><div><b>Governance.</b> ITSM references per incident and sync health. ACC is not an ITSM.</div></div>
+    <div class="shot"><img src="assets/screenshots/postmortem.png" alt="Blameless post-mortem" loading="lazy" /><div><b>Post-mortems.</b> Blameless drafts with business impact, learnings, corrective actions and suggested business events.</div></div>
+    <div class="shot"><img src="assets/screenshots/coverage.png" alt="Observability coverage" loading="lazy" /><div><b>Coverage.</b> Where Dynatrace is blind, and the change that closes each gap.</div></div>
+    <div class="shot"><img src="assets/screenshots/agents.png" alt="Agent catalog" loading="lazy" /><div><b>Agents.</b> Catalog, workflow state, heartbeats, Run now, and the RACI matrix.</div></div>
+    <div class="shot"><img src="assets/screenshots/settings.png" alt="Settings and autonomy policy" loading="lazy" /><div><b>Settings.</b> Autonomy per action and environment, global pause, approval timeout, demonstration scenario.</div></div>
+  </div>
+</div></section>
+
+<section id="agents"><div class="wrap">
+  <div class="sec-head"><span class="kicker">Agents = workflows</span><h2>A major incident, end to end</h2>
+  <p>Verified on a trial tenant on 2026-12-02: a real availability problem went through every step below, and the gateway raised the approval.</p></div>
+  <div class="flow">
+    <div class="sys"><b>1 · Davis problem</b>Opens the Incident Commander workflow (duplicates excluded).</div>
+    <div class="ai"><b>2 · Incident</b>Severity and lens decided; P2 availability → major.</div>
+    <div class="ai"><b>3 · SRE Agent</b>Dynatrace's own <code>run-agent</code> finds the cause: a feature flag in the last release.</div>
+    <div class="ai"><b>4 · Remediation</b><code>prompt-generative-ai</code> picks <code>feature-flag-off</code> from the catalog.</div>
+    <div class="human"><b>5 · Gateway → L2</b>Production policy: the application owner approves in ACC.</div>
+    <div class="sys"><b>6 · Records</b>Governance keeps the ITSM incident; Post-mortem drafts the review when resolved.</div>
+  </div>
+  <div class="table-wrap" style="margin-top:22px"><table>
+    <tr><th>Workflow</th><th>Trigger</th><th>Dynatrace Intelligence</th></tr>
+    <tr><td>ACC · Incident Commander Agent</td><td>Davis problem</td><td><code>run-agent</code> (SRE Agent, major incidents) · <code>prompt-generative-ai</code> (remediation, stakeholder update)</td></tr>
+    <tr><td>ACC · SLO Agent</td><td>Every 30 min</td><td><code>prompt-generative-ai</code> explains at-risk SLOs; freeze proposals are L2</td></tr>
+    <tr><td>ACC · Governance Agent</td><td>Every 5 min</td><td><code>prompt-generative-ai</code> writes ITSM work notes</td></tr>
+    <tr><td>ACC · Post-mortem Agent</td><td>Hourly</td><td><code>prompt-generative-ai</code> drafts the narrative</td></tr>
+    <tr><td>ACC · Coverage Agent</td><td>Daily</td><td><code>prompt-generative-ai</code> prioritizes the gaps</td></tr>
+  </table></div>
+</div></section>
+
+<section id="autonomy"><div class="wrap">
+  <div class="sec-head"><span class="kicker">How it works</span><h2>Autonomy you can read and change</h2></div>
+  <div class="behaviors">
+    <div class="beh"><h3>Four levels</h3><p><span class="lvl l0">L0</span>observe <span class="lvl l1">L1</span>recommend <span class="lvl l2">L2</span>execute after approval <span class="lvl l3">L3</span>execute and inform — per action and environment.</p></div>
+    <div class="beh b-warn"><h3>One exit: the Action Gateway</h3><p>Every side effect is journaled first, then recorded, sent for approval or executed. Global pause, minimum confidence and a closed action catalog make it safe by default.</p></div>
+    <div class="beh b-purple"><h3>Orchestrate, never re-implement</h3><p>The SRE Agent is Dynatrace's <code>dt-system-incident-agent</code>, called with <code>run-agent</code>. ACC keeps its verdict and acts on it.</p></div>
+    <div class="beh b-green"><h3>Not an ITSM</h3><p>Incidents, problems and changes live in ServiceNow or Jira. ACC stores references and sync health.</p></div>
+    <div class="beh b-warn"><h3>Simulated executor (0.x)</h3><p>Policy, approvals, journal and audit are real. The final effect on the target system is not, and ITSM numbers are placeholders until a connection exists.</p></div>
+    <div class="beh"><h3>State in App State</h3><p>Shared by the tenant's users, last write wins, 400 KB limit: journals are capped and demo records are removable.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <div class="sec-head"><span class="kicker">Built with</span><h2>Tech stack</h2></div>
+  <div class="chips">
+    <span class="chip"><b>React</b> + TypeScript</span><span class="chip"><b>Strato</b> design system</span><span class="chip"><b>Workflows</b> + custom actions</span>
+    <span class="chip"><b>Dynatrace Intelligence</b> run-agent · prompt-generative-ai</span><span class="chip"><b>DQL</b> / Grail</span><span class="chip"><b>SLO API</b></span>
+    <span class="chip"><b>App State</b></span><span class="chip"><b>dt-app</b> 1.21</span><span class="chip"><code>my.autonomous.command.center</code></span>
+  </div>
+</div></section>
+
+<section id="cost"><div class="wrap">
+  <div class="sec-head"><span class="kicker">Read before production</span><h2>Query cost and consumption</h2>
+  <p>ACC runs DQL and Dynatrace Intelligence, which consume DPS budget and AI Units. Measure in your environment.</p></div>
+  <div class="table-wrap"><table>
+    <tr><th>Factor</th><th>Effect</th><th>Notes</th></tr>
+    <tr><td><b>Mission Control auto-refresh (2 min)</b></td><td><span class="tag red">Dominant</span> 2 queries per refresh, per open tab</td><td>Only while the screen is visible · ~16.8 MB per refresh on the trial tenant</td></tr>
+    <tr><td>Concurrent viewers</td><td>Multiplies linearly</td><td>Each tab polls independently</td></tr>
+    <tr><td>Major incidents</td><td>1 <code>run-agent</code> + 2 <code>prompt-generative-ai</code></td><td>AI Units</td></tr>
+    <tr><td>Agent schedules</td><td>SLO 30 min · Governance 5 min · Post-mortem hourly · Coverage daily</td><td>AI only when there is something to explain</td></tr>
+  </table></div>
+  <div class="two-col" style="margin-top:20px">
+    <div class="table-wrap"><table>
+      <tr><th>Scenario</th><th>Refreshes/month</th><th>GB scanned*</th></tr>
+      <tr><td>5 users, 1 h/day</td><td>~4,500</td><td>~75 GB</td></tr>
+      <tr><td>Wall mode on one screen, 24/7</td><td>~21,600</td><td>~360 GB</td></tr>
+      <tr><td>5 users, 8 h/day</td><td>~26,400</td><td>~440 GB ⚠️</td></tr>
+    </table></div>
+    <div><pre><span class="c"># GB/month ≈ GB_per_refresh × refreshes/h × h/day × days × viewers</span>
+<span class="c"># cost ≈ GB/month × your "Grail Query – data analyzed" rate</span>
+fetch dt.davis.problems, from: now()-2h
+| filter not(dt.davis.is_duplicate)
+| dedup event.id, sort: {timestamp desc}
+| filter event.status == "ACTIVE"
+| fields event.id, display_id, event.name, …</pre>
+    <p class="note">* Measured on a busy trial tenant. Run the queries in a Notebook and check Account Management → Cost &amp; usage before relying on estimates.</p></div>
+  </div>
+</div></section>
+
+<section id="structure"><div class="wrap">
+  <div class="sec-head"><span class="kicker">Inside the repository</span><h2>Project structure</h2></div>
+<pre>app.config.json   <span class="c"># identity, scopes, three custom workflow actions</span>
+actions/          <span class="c"># record · request-action · evaluate (used by the agents)</span>
+api/              <span class="c"># gateway (Action Gateway) · scenario (demo) · status</span>
+ui/app/core/      <span class="c"># model, autonomy policy, gateway, commander, SLO/coverage math, store</span>
+ui/app/pages/     <span class="c"># the screens</span>
+workflows/        <span class="c"># generated agent workflow definitions</span>
+scripts/          <span class="c"># gen-workflows · install-agents · gen-help · preview · screenshots · scan-secrets</span>
+specs/acc-core.md <span class="c"># specification, validated DQL, evidence</span>
+docs/             <span class="c"># this page and the help sources</span></pre>
+</div></section>
+
+<section id="quickstart"><div class="wrap">
+  <div class="sec-head"><span class="kicker">Get started</span><h2>Quick start</h2></div>
+  <div class="two-col">
+    <div>
+<pre><span class="k">git clone</span> https://github.com/adrianorafael/autonomus-command-center-for-dynatrace.git
+<span class="k">cd</span> autonomus-command-center-for-dynatrace && npm install
+<span class="c"># set environmentUrl in app.config.json (YOUR-ENVIRONMENT)</span>
+<span class="k">npx dt-app deploy</span>
+<span class="c"># agent workflows (admin token: automation:workflows:read/write)</span>
+<span class="k">node</span> scripts/gen-workflows.mjs
+DT_ENVIRONMENT=https://YOUR-ENVIRONMENT.apps.dynatrace.com \
+DT_PLATFORM_TOKEN=&lt;token&gt; <span class="k">node</span> scripts/install-agents.mjs</pre>
+      <ul class="tick"><li>Node.js ≥ 22, Grail, Workflows, AppEngine</li><li>Generative AI enabled and AI Units in the contract</li><li>Authorize the workflows' actor for the app's actions</li><li><code>app.id</code> must start with <code>my.</code></li></ul>
+    </div>
+    <div class="table-wrap"><table>
+      <tr><th>Scope</th><th>Why</th></tr>
+      <tr><td><code>storage:buckets:read</code></td><td>Any Grail read</td></tr>
+      <tr><td><code>storage:events:read</code></td><td>Live problems</td></tr>
+      <tr><td><code>storage:bizevents:read</code></td><td>Coverage: business events</td></tr>
+      <tr><td><code>storage:smartscape:read</code></td><td>Coverage: entities</td></tr>
+      <tr><td><code>state:app-states:read/write/delete</code></td><td>Incidents, approvals, policy, demo cleanup</td></tr>
+      <tr><td><code>slo:slos:read</code></td><td>SLO Agent</td></tr>
+      <tr><td><code>automation:workflows:read/run</code></td><td>Agents screen, Run now</td></tr>
+    </table></div>
+  </div>
+</div></section>
+
+<section id="troubleshooting"><div class="wrap">
+  <div class="sec-head"><span class="kicker">When something is off</span><h2>Troubleshooting</h2></div>
+  <div class="table-wrap"><table>
+    <tr><th>Symptom</th><th>Cause and fix</th></tr>
+    <tr><td>"workflow not installed"</td><td>Run <code>scripts/install-agents.mjs</code>; titles must start with <code>ACC · </code>.</td></tr>
+    <tr><td>Permission error on an ACC task</td><td>Authorize the workflow actor for the app's actions and App State.</td></tr>
+    <tr><td>SRE Agent task fails</td><td>Actor lacks AI permissions, or generative AI is disabled.</td></tr>
+    <tr><td>The SRE Agent never runs</td><td>Only major incidents call it (P1/P2 or ≥ 500 users).</td></tr>
+    <tr><td>No approval appears</td><td>The action is L3 or L1 in the policy, or ACC is paused.</td></tr>
+    <tr><td>SLO screen empty</td><td>No SLO, or the SLO Agent has not run (Run now on Agents).</td></tr>
+    <tr><td>Deploy rejected (version)</td><td>Raise <code>app.version</code>.</td></tr>
+  </table></div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>Autonomous Command Center for Dynatrace · by Adriano Rafael · <a href="https://github.com/adrianorafael/autonomus-command-center-for-dynatrace">Source</a> · <a href="https://developer.dynatrace.com">Dynatrace Developer</a></div>
+  <div class="fnote">Not affiliated with, endorsed by, or supported by Dynatrace. Provided "as is" for study and demonstration purposes. Dynatrace and the Dynatrace logo are trademarks of Dynatrace LLC.</div>
+</div></footer>
+</body>
+</html>

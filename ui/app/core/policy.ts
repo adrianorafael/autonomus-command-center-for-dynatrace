@@ -104,6 +104,9 @@ export interface GatewayDecision {
  *  - unknown target → blocked.
  */
 export function decide(config: AccConfig, req: ActionRequest): GatewayDecision {
+  if (!(req.action in ACTION_LABELS)) {
+    return { level: "L1", effective: "record", why: `“${String(req.action)}” is not in the action catalog, so it is recorded as a recommendation.` };
+  }
   if (!req.target || req.target.trim() === "") {
     return { level: "L0", effective: "block", why: "The request has no target." };
   }

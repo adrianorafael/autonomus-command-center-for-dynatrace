@@ -94,7 +94,7 @@ export function openIncident(config: AccConfig, p: ProblemInput, now = new Date(
 export function hypothesisFromReport(agent: string, text: string, confidence = 0.75): Hypothesis | undefined {
   const t = (text ?? "").trim();
   if (!t) return undefined;
-  const verdict = /\*\*Verdict\*\*\s*[-–:]?\s*([^\n]+)/i.exec(t)?.[1]?.trim() ?? t.split("\n")[0].slice(0, 280);
+  const verdict = /\*\*Verdict\*\*\s*[-–—:]?\s*([^\n]+)/i.exec(t)?.[1]?.trim() ?? t.split("\n")[0].slice(0, 280);
   const evidence = [...t.matchAll(/\[([^\]]+)\]\((\/ui\/[^)]+)\)/g)].slice(0, 8).map((m) => `${m[1]} → ${m[2]}`);
   return { id: newId("h"), agent, text: verdict, confidence, status: "open", evidence };
 }

@@ -1,0 +1,78 @@
+{
+  "title": "ACC · Coverage Agent",
+  "description": "Finds observability gaps (hosts, technologies, RUM, business events, SLOs) from Smartscape and Grail and summarizes them with Dynatrace Intelligence. Recommendations only (L1). Daily. [acc-workflows v1]",
+  "isPrivate": false,
+  "type": "STANDARD",
+  "hourlyExecutionLimit": 2,
+  "trigger": {
+    "schedule": {
+      "isActive": true,
+      "trigger": {
+        "type": "cron",
+        "cron": "17 6 * * *"
+      },
+      "rule": null,
+      "filterParameters": {}
+    }
+  },
+  "tasks": {
+    "scan": {
+      "name": "scan",
+      "action": "my.autonomous.command.center:evaluate",
+      "input": {
+        "step": "coverage"
+      },
+      "position": {
+        "x": 0,
+        "y": 1
+      },
+      "predecessors": [],
+      "description": "Smartscape node counts, business event providers and SLO count"
+    },
+    "summary": {
+      "name": "summary",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Summarize observability coverage for the observability lead.",
+        "instruction": "In at most four sentences, say which gaps matter most for incident response and in what order to close them. Plain English.",
+        "supplementary": "{{ result(\"scan\")[\"summary\"] }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 2
+      },
+      "predecessors": [
+        "scan"
+      ],
+      "conditions": {
+        "states": {
+          "scan": "SUCCESS"
+        }
+      },
+      "description": "Dynatrace Intelligence prioritizes the gaps"
+    },
+    "save": {
+      "name": "save",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "attach-summary",
+        "target": "coverage",
+        "text": "{{ result(\"summary\")[\"text\"] }}"
+      },
+      "position": {
+        "x": 0,
+        "y": 3
+      },
+      "predecessors": [
+        "summary"
+      ],
+      "conditions": {
+        "states": {
+          "summary": "SUCCESS"
+        }
+      }
+    }
+  }
+}

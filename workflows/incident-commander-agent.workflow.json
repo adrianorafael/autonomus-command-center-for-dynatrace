@@ -1,0 +1,203 @@
+{
+  "title": "ACC · Incident Commander Agent",
+  "description": "Opens an ACC incident for each Davis problem, orchestrates the Dynatrace SRE Agent for major incidents, records the verdict, picks a remediation with Dynatrace Intelligence and hands it to the ACC Action Gateway. [acc-workflows v1]",
+  "isPrivate": false,
+  "type": "STANDARD",
+  "hourlyExecutionLimit": 30,
+  "trigger": {
+    "eventTrigger": {
+      "isActive": true,
+      "triggerConfiguration": {
+        "type": "davis-problem",
+        "value": {
+          "analysisReady": true,
+          "categories": {
+            "availability": true,
+            "custom": true,
+            "error": true,
+            "monitoringUnavailable": true,
+            "slowdown": true,
+            "resource": true
+          },
+          "customFilter": "dt.davis.is_duplicate == false and not matchesValue(event.name, \"[SIM]*\")",
+          "entityTags": {},
+          "entityTagsMatch": "all",
+          "onProblemClose": false,
+          "problemOpenDuration": null,
+          "severityThreshold": null,
+          "triggerOn": null,
+          "triggerOnUpdateFields": []
+        }
+      }
+    }
+  },
+  "tasks": {
+    "open_incident": {
+      "name": "open_incident",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "open-incident",
+        "problemId": "{{ event()[\"event.id\"] }}",
+        "displayId": "{{ event()[\"display_id\"] }}",
+        "title": "{{ event()[\"event.name\"] }}",
+        "category": "{{ event()[\"event.category\"] }}",
+        "affectedUsers": "{{ event()[\"dt.davis.affected_users_count\"] | default(0) }}"
+      },
+      "position": {
+        "x": 0,
+        "y": 1
+      },
+      "predecessors": [],
+      "description": "Opens (or finds) the ACC incident and decides severity and whether it is major"
+    },
+    "call_sre_agent": {
+      "name": "call_sre_agent",
+      "action": "dynatrace.davis.workflow.actions:run-agent",
+      "input": {
+        "agent": "dt-system-incident-agent",
+        "agentTemplate": "dt-system-incident-agent",
+        "agentType": "incident-agent",
+        "builtIn": true,
+        "prompt": "Run a root cause analysis for problem with the id {{ event()[\"display_id\"] }}.\n\nWork outwards from the affected entities: their error and warning logs, the distributed traces of any service among them, the triggering metric's own time series, and how often the same alert already fired against the same entity in the last 24-48h. Recent deployments and feature flag changes are prime suspects.\n\nAnswer in this structure:\n\n**Verdict** - one self-contained sentence: what kind of problem this is, what is happening, to which entity, since when.\n\n## Root Cause Reasoning\nTwo to four sentences from cause to symptom.\n\n## Recommendations\nThe remediating measures you recommend, most effective first.\n\n## Evidence and findings\nThe facts behind the verdict, each with the entity, the value or timestamp and a relative link to its source.\n\n## Additional instructions\n- Start the response with the exact characters **Verdict**.\n- Never invent an ID, never write an absolute URL with a host name.\n- Use at most 20 tool calls, then write the report.\n- Keep the report under 600 words and end with a finished report.",
+        "supplementary": ""
+      },
+      "position": {
+        "x": 0,
+        "y": 2
+      },
+      "predecessors": [
+        "open_incident"
+      ],
+      "conditions": {
+        "states": {
+          "open_incident": "SUCCESS"
+        },
+        "custom": "{{ result(\"open_incident\")[\"major\"] and not result(\"open_incident\")[\"existing\"] }}"
+      },
+      "description": "Dynatrace SRE Agent (orchestrated, not re-implemented): root cause analysis for major incidents",
+      "waitBefore": 30
+    },
+    "record_finding": {
+      "name": "record_finding",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "add-finding",
+        "incidentId": "{{ result(\"open_incident\")[\"incidentId\"] }}",
+        "agent": "sre-agent",
+        "text": "{{ result(\"call_sre_agent\")[\"text\"] }}",
+        "confidence": "0.8"
+      },
+      "position": {
+        "x": 0,
+        "y": 3
+      },
+      "predecessors": [
+        "call_sre_agent"
+      ],
+      "conditions": {
+        "states": {
+          "call_sre_agent": "SUCCESS"
+        }
+      },
+      "description": "Writes the verdict and recommendations into the agents' war room"
+    },
+    "choose_action": {
+      "name": "choose_action",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Choose the single best remediation for this incident.",
+        "instruction": "You are the Remediation Agent of an autonomous NOC. From the SRE Agent report, choose exactly one action from this list and answer with that action id only, no other words: feature-flag-off, rollback-deployment, restart-workload, scale-workload, notify-owner, open-war-room, freeze-deployments. If the report recommends turning off a feature flag, answer feature-flag-off. If it recommends a rollback, answer rollback-deployment. If nothing clearly applies, answer notify-owner.",
+        "supplementary": "{{ result(\"call_sre_agent\")[\"text\"] }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 4
+      },
+      "predecessors": [
+        "record_finding"
+      ],
+      "conditions": {
+        "states": {
+          "record_finding": "SUCCESS"
+        }
+      },
+      "description": "Dynatrace Intelligence maps the verdict to one action of the catalog"
+    },
+    "request_action": {
+      "name": "request_action",
+      "action": "my.autonomous.command.center:request-action",
+      "input": {
+        "incidentId": "{{ result(\"open_incident\")[\"incidentId\"] }}",
+        "action": "{{ result(\"choose_action\")[\"text\"] | trim | lower }}",
+        "environment": "production",
+        "target": "{{ event()[\"display_id\"] }}",
+        "reason": "{{ result(\"record_finding\")[\"hypothesis\"] }}",
+        "requestedBy": "remediation-agent",
+        "confidence": "0.8"
+      },
+      "position": {
+        "x": 0,
+        "y": 5
+      },
+      "predecessors": [
+        "choose_action"
+      ],
+      "conditions": {
+        "states": {
+          "choose_action": "SUCCESS"
+        }
+      },
+      "description": "The Action Gateway applies the autonomy policy: L2 asks the owner, L3 executes and informs"
+    },
+    "status_summary": {
+      "name": "status_summary",
+      "action": "dynatrace.davis.workflow.actions:prompt-generative-ai",
+      "input": {
+        "config": "disabled",
+        "prompt": "Write the stakeholder update for this incident.",
+        "instruction": "Write a three-sentence status update for business stakeholders: what is affected, the most likely cause, and what happens next. Plain English, no jargon, no names of people.",
+        "supplementary": "{{ result(\"call_sre_agent\")[\"text\"] }}",
+        "autoTrim": true
+      },
+      "position": {
+        "x": 0,
+        "y": 6
+      },
+      "predecessors": [
+        "record_finding"
+      ],
+      "conditions": {
+        "states": {
+          "record_finding": "SUCCESS"
+        }
+      },
+      "description": "Dynatrace Intelligence writes the stakeholder update"
+    },
+    "post_summary": {
+      "name": "post_summary",
+      "action": "my.autonomous.command.center:record",
+      "input": {
+        "op": "attach-summary",
+        "target": "incident",
+        "incidentId": "{{ result(\"open_incident\")[\"incidentId\"] }}",
+        "agent": "incident-commander",
+        "text": "{{ result(\"status_summary\")[\"text\"] }}"
+      },
+      "position": {
+        "x": 0,
+        "y": 7
+      },
+      "predecessors": [
+        "status_summary"
+      ],
+      "conditions": {
+        "states": {
+          "status_summary": "SUCCESS"
+        }
+      },
+      "description": "Posts the update to the journal"
+    }
+  }
+}

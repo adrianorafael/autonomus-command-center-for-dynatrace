@@ -6,7 +6,7 @@
 import React from "react";
 import { Flex, Surface } from "@dynatrace/strato-components/layouts";
 import { Heading, Text } from "@dynatrace/strato-components/typography";
-import { Chip, HealthIndicator, ProgressBar } from "@dynatrace/strato-components/content";
+import { Chip, HealthIndicator, Markdown, ProgressBar } from "@dynatrace/strato-components/content";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import type { AgentRunState, AutonomyLevel, IncidentStatus, Severity } from "../core/model";
 import { LEVEL_TEXT } from "../core/policy";
@@ -182,4 +182,12 @@ export const PageTitle = ({ title, subtitle, actions }: { title: string; subtitl
 /** Violet marker for content produced by an agent (Dynatrace Intelligence). */
 export const AiMark = ({ children }: { children: React.ReactNode }) => (
   <span style={{ color: Colors.Charts.Categorical.Color08.Default, fontWeight: 600 }}>{children}</span>
+);
+
+/** Agent-written text (Dynatrace Intelligence returns markdown), labelled so it is never mistaken for a measurement. */
+export const AiText = ({ label, text }: { label: string; text: string }) => (
+  <div style={{ borderLeft: `3px solid ${Colors.Charts.Categorical.Color08.Default}`, paddingLeft: 12 }}>
+    <AiMark>{label}</AiMark>
+    <Markdown>{text}</Markdown>
+  </div>
 );

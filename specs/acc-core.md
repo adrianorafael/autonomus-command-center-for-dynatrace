@@ -1,0 +1,219 @@
+# Spec — Autonomous Command Center for Dynatrace (core, v0.x)
+
+> Status: **approved** by the repository owner on 2026-12-02 ("continue the next development steps"), after the
+> Phase 1 blueprint (architecture, agent map with RACI, BPMN per agent, end-to-end flow, navigation map, hi-fi
+> mockups). This spec turns that blueprint into what v0.x builds. Anything the blueprint lists that is not here is
+> deliberately left for a later increment (see *Non-goals*).
+
+## Goal
+
+An autonomous NOC inside Dynatrace. Agents run incidents; people configure, approve high-impact actions and join
+the human war room. *"Day to day, the human watches; the human does not operate."*
+
+- **Agent** = a Dynatrace workflow with at least one Dynatrace Intelligence step.
+- **Autonomy** is explicit per action type × environment: **L0** observe, **L1** recommend, **L2** execute after
+  approval, **L3** execute and inform.
+- **One exit**: every side effect passes the **Action Gateway**, which decides by policy and writes the journal
+  *before* anything runs.
+- The **SRE Agent** is Dynatrace's own `dt-system-incident-agent`, called with `run-agent`. ACC orchestrates it and
+  never re-implements it.
+- ACC is **not an ITSM**. Official incident, problem and change records live in the customer's ServiceNow or Jira;
+  ACC stores references and sync health.
+
+## Non-goals (v0.x)
+
+- Real executors. The gateway's executor is **simulated**: policy, approvals, journal and audit are real, the final
+  effect on the target system is not. Real executors (DevCycle flag off, pipeline rollback, Kubernetes) come in
+  increment 4 behind the same gateway.
+- Real ITSM writes. The Governance Agent produces placeholder numbers (`SIM-INC-…`) until a connection exists.
+- Slack/Teams approval adapters, human war room transcription, external agents over MCP/A2A, Bluebox. All remain
+  premises (P5–P9) from the blueprint.
+
+## Architecture
+
+```
+Davis problem ──► ACC · Incident Commander Agent (workflow)
+                    open_incident ─► [record]  App State: incident:<id>
+                    call_sre_agent ─► run-agent dt-system-incident-agent   (major incidents only)
+                    record_finding ─► [record]  hypothesis + recommendations
+                    choose_action  ─► prompt-generative-ai (one action id from the catalog)
+                    request_action ─► [request-action]  Action Gateway ─► L1 record | L2 approval | L3 execute
+                    status_summary ─► prompt-generative-ai ─► [record] journal
+
+Schedules ──► ACC · SLO Agent (30 min) · Governance Agent (5 min) · Post-mortem Agent (60 min) · Coverage Agent (daily)
+              each: [evaluate] step ─► prompt-generative-ai ─► [record]
+
+UI (Strato) ── reads App State · useDql for live problems · SLO API via the agent · workflows list
+            ── writes through app functions: gateway (request / decide), scenario (load / clear demo)
+```
+
+`[record]`, `[request-action]`, `[evaluate]` are the app's custom workflow actions
+(`my.autonomous.command.center:record | request-action | evaluate`).
+
+## Data
+
+### Storage (App State, scopes `state:app-states:*`)
+
+| Key | Content | Writer |
+| --- | --- | --- |
+| `config` | Autonomy policy, pause, major-incident criteria, ITSM, approval channel, timeouts | Settings screen |
+| `incident:<id>` | Incident with journal (capped at 150 entries), hypotheses, agents, ITSM refs, impact | `record` action, gateway |
+| `approval:<id>` | L2 request, risk, approver role, deadline, decision, execution result | gateway |
+| `postmortem:<id>` | Blameless draft: timeline, cause, factors, actions, suggested bizevents | Post-mortem Agent |
+| `snapshot:slo` | Last SLO evaluation (+ Dynatrace Intelligence explanation) | SLO Agent |
+| `snapshot:coverage` | Last coverage scan (+ summary) | Coverage Agent |
+| `heartbeats` | Last run per agent | every agent |
+
+App State is limited to 400 KB per app: journals are capped and demo records can be removed in Settings.
+
+### DQL (every query executed on the trial tenant, 2026-12-02)
+
+Q1 — active problems (Mission Control):
+
+```
+fetch dt.davis.problems, from: now()-2h
+| filter not(dt.davis.is_duplicate)
+| dedup event.id, sort: {timestamp desc}
+| filter event.status == "ACTIVE"
+| fields event.id, display_id, event.name, event.category, event.start, dt.davis.affected_users_count, root_cause_entity_name
+| sort event.start desc
+| limit 200
+```
+
+Q2 — problems opened per 10 minutes by category (Mission Control):
+
+```
+fetch dt.davis.problems, from: now()-6h
+| filter not(dt.davis.is_duplicate)
+| dedup event.id, sort: {timestamp asc}
+| makeTimeseries opened = count(), by: {event.category}, interval: 10m, time: event.start
+```
+
+Q3 — monitored entities by type (Coverage Agent): `smartscapeNodes "*" | summarize n = count(), by: {type}`
+
+Q4 — business event providers (Coverage Agent):
+`fetch bizevents, from: now()-24h | summarize providers = countDistinct(event.provider)`
+
+| Check | Q1 | Q2 | Q3 | Q4 |
+| --- | --- | --- | --- | --- |
+| Executed against the tenant | ✅ | ✅ | ✅ | ✅ |
+| Records returned | 3 shown (24 active) | 5 series × 37 buckets | 4 types | 1 row (3) |
+| Fields confirmed | ✅ | ✅ (`timeframe`, `interval`, `opened[]`) | ✅ (`type`, `n`) | ✅ (`providers`) |
+| `scannedBytes` per run | 6.6 MB | 10.2 MB | 0 | 3.9 MB |
+
+`dt.entity.*` and `fetch smartscape.nodes` were rejected by the tenant; `smartscapeNodes "*"` is the working form.
+
+### SLOs
+
+`serviceLevelObjectivesClient.getSlos` and `serviceLevelObjectivesEvaluationClient.startSloEvaluation / pollSloEvaluation`
+(`@dynatrace-sdk/client-service-level-objectives` 1.1.1). Burn rate is computed by ACC: consumed error ÷ allowed error
+over the SLO's own window. Budget left = (value − target) ÷ (100 − target).
+
+## Scopes
+
+| Scope | Justification |
+| --- | --- |
+| `storage:buckets:read` | Any Grail read |
+| `storage:events:read` | `dt.davis.problems` (Q1, Q2) |
+| `storage:bizevents:read` | Q4 |
+| `storage:smartscape:read` | Q3 |
+| `state:app-states:read` / `write` / `delete` | ACC records (above); delete only for demo records |
+| `slo:slos:read` | SLO Agent |
+| `automation:workflows:read` | Agent catalog: installed workflows and last runs |
+| `automation:workflows:run` | Agent catalog: *Run now* |
+
+`automation:workflows:write` is **not** requested (third-party apps cannot hold it); workflows are installed by
+`scripts/install-agents.mjs` with an administrator token.
+
+## Autonomy policy (defaults)
+
+| Action | Production | Staging | Development | Approver |
+| --- | --- | --- | --- | --- |
+| Annotate problem, notify owner, open war room, ITSM incident create/update, ITSM problem | L3 | L3 | L3 | — |
+| ITSM change | L2 | L3 | L3 | Change manager |
+| Feature flag off | L2 | L3 | L3 | Application owner |
+| Roll back deployment | L2 | L2 | L3 | Application owner |
+| Restart / scale workload | L2 | L3 | L3 | Platform on-call |
+| Freeze deployments | L2 | L2 | L3 | Application owner |
+| Lift a freeze | L3 | L3 | L3 | — |
+| Create business event rule | L1 | L2 | L3 | Observability lead |
+
+Gateway rules: global pause → everything becomes L1; confidence below the minimum (default 80%) turns L3 into L2;
+an action id outside the catalog is recorded as L1; no target → blocked. Approvals expire (default 60 min) and
+nothing runs on expiry.
+
+## Incident rules
+
+Severity: ≥ 1,000 affected users → P1; availability → P2; error → P2 with ≥ 100 users else P3; slowdown → P3/P4;
+resource contention → P4; other → P5. Major = P1/P2 or ≥ 500 users (configurable). Lens: SOC for security wording,
+BOC for order/checkout/payment wording, else NOC. The SRE Agent runs only for major incidents (AI Unit cost).
+
+## UI
+
+Nine screens plus help, Strato only (`layouts`, `typography`, `content`, `buttons`, `forms`, `tables`, `charts`,
+`notifications`, `navigation`; icons from `@dynatrace/strato-icons`; colours from `@dynatrace/strato-design-tokens`).
+
+| Screen | Question it answers | Main components |
+| --- | --- | --- |
+| Mission Control | Is anything on fire, and is someone on it? | KPI tiles, incident cards, activity feed, `TimeseriesChart` (bars), `DataTable` |
+| Incident + agents' war room | What happens, what do agents believe, what do they need from me? | Agents list with `HealthIndicator`, journal, hypotheses with `ProgressBar`, approval cards |
+| Approvals | What waits for my decision? | Approval cards, decision history `DataTable` |
+| SLOs | Which promises are about to break? | `CategoricalBarChart` ranking, `MeterBarChart` per SLO, agent explanation (`Markdown`) |
+| Governance | Is everything officially recorded? | KPIs, records `DataTable`, agent rules |
+| Post-mortems | What did we learn? | List + document view |
+| Coverage | Where are we blind? | `GaugeChart`, `CategoricalBarChart`, check cards |
+| Agents | Which agents exist, are they healthy, who is accountable? | Agent cards, workflow state, RACI `DataTable` |
+| Settings | How much may agents do alone? | Policy matrix with `Select`, `Switch`, `NumberInput` |
+| Help | How does it work? | Generated from `docs/help/*.md`, BPMN diagrams |
+
+Colour carries meaning and always comes with text: severity P1–P5; amber = a person decides (L2); violet = agent
+output (Dynatrace Intelligence); green = executed/covered. Wall mode = full screen + rotation across overview screens.
+
+## Data contract
+
+| Component | Shape | Verified in |
+| --- | --- | --- |
+| `TimeseriesChart.Bar` | `Timeseries` from `convertQueryResultToTimeseries(TypedQueryResult)` | `charts/timeseries/utils/convert-to-timeseries/convert-to-timeseries.d.ts:12` |
+| `CategoricalBarChart` | `{ category: string; value: number }[]` | Command Center usage + build |
+| `MeterBarChart`, `GaugeChart` | `value: number`, `min`, `max`, `unit="percent"` | build |
+| `DataTable` | typed rows + `DataTableColumnDef<T>[]` | `tables` exports, build |
+
+## States
+
+Every list has an empty state that says what fills it ("install the agent workflows, or load the demonstration
+scenario"). Errors from DQL or workflows are shown in place. Offline (no runtime) the app runs an in-memory demo and
+says so in a banner.
+
+## Cost
+
+| | |
+| --- | --- |
+| Recurring Grail queries | Q1 + Q2 on Mission Control only, every 2 min while the tab is visible (~16.8 MB per refresh on the trial tenant) |
+| App State reads | every 15 s while visible (no DPS) |
+| Agents | Coverage Q3+Q4 daily (~3.9 MB); SLO API evaluation every 30 min |
+| AI | one `run-agent` per **major** incident; `prompt-generative-ai`: 2 per major incident, 1 per SLO run, 1 per post-mortem, 1 per coverage run, 1 per governance run that created records |
+
+## Security
+
+No credentials in the app or the repository. Connections (ITSM, chat) are created in Dynatrace. App functions
+validate inputs (decision values, length caps). The approver's display name comes from the platform session, never
+an e-mail. Journals hold roles, not personal names.
+
+## Evidence
+
+| Claim | Source | Verified |
+| --- | --- | --- |
+| `run-agent` inputs and `text` result; 20 tool-call ceiling | SRE Agent template installed on the tenant | ✅ |
+| `prompt-generative-ai` inputs (`config`, `prompt`, `instruction`, `supplementary`, `autoTrim`) | Alert Reduction and Kubernetes templates on the tenant | ✅ |
+| Davis problem trigger fields; `startsWith` not enabled in trigger filters, `matchesValue` works | Automation API responses, 2026-12-02 | ✅ |
+| Schedule interval ≤ 720 min; cron trigger accepted | Automation API responses | ✅ |
+| Workflows can be created/run/deleted with the session's platform credential | API probe, 2026-12-02 | ✅ |
+| App function and action names must differ | `dt-app build` error | ✅ |
+| `AppHeader.Menus` keeps one custom child | `layouts/app-header/Menus.js` | ✅ |
+| SLO evaluation result fields (`status`, `value`, `errorBudget`) | `client-service-level-objectives` d.ts + live call | ✅ |
+| SLO Agent and Coverage Agent run end to end with Dynatrace Intelligence | executions on the tenant, 2026-12-02 | ✅ |
+
+## Docs impact
+
+README, `docs/index.html` and `docs/help/*.md` describe the same features, scopes and costs; the in-app help is
+generated from `docs/help`.
