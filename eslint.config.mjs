@@ -58,6 +58,7 @@ const noRestrictedImportsDynatraceStratoRule = [
 
 export default defineConfig([
   globalIgnores([
+    ".claude/**",
     "**/node_modules",
     "**/dist",
     "**/.dt-app",

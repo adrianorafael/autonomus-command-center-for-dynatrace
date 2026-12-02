@@ -17,7 +17,7 @@ Dynatrace Intelligence and the Strato design system, following [developer.dynatr
 > Deciding to download and install it in your environment is **at the user's own risk**. You are equally free to
 > improve and expand its features.
 
-**Version 0.3.5 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
+**Version 0.3.6 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
 audit are real, the final effect on the target system is not. ITSM records are placeholders until a connection is
 configured.
 

@@ -3,7 +3,7 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
-## [Unreleased]
+## [0.3.6] - 2026-12-02
 
 ### Fixed (concurrent writers and stale reads in App State)
 - No journal entry is lost any more when workflow runs write the same incident at once: each entry is its own App
@@ -56,7 +56,7 @@ versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
 ### Known limitation
 - App State has no compare-and-set: concurrent workflow runs writing the same incident can still lose a journal entry.
-  (Journal loss fixed in [Unreleased]; field updates remain best-effort.)
+  (Journal loss fixed in 0.3.6; field updates remain best-effort.)
 
 ## [0.3.4] - 2026-12-02
 
