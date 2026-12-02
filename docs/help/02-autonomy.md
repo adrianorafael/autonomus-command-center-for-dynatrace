@@ -11,7 +11,7 @@
 The level is set **per action and per environment** in **Settings → Autonomy policy**. Production defaults keep
 system changes (feature flag off, rollback, restart, scale, deployment freeze, ITSM change) at **L2**.
 
-The gateway also applies three safety rules:
+The gateway also applies four safety rules:
 
 1. **Global pause** (Settings): every action becomes a recommendation (L1).
 2. **Minimum confidence** (default 80%): an L3 action proposed with lower, missing or malformed confidence needs approval.

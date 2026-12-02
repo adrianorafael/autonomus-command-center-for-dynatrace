@@ -176,6 +176,8 @@ confidence, ITSM and approval channel, demonstration scenario.
 
 ### Help
 Generated from `docs/help/*.md`, the same text as this README and the project page.
+The guide is available in English, Português (BR) and Español (`docs/help/pt-BR`, `docs/help/es`): pick the language
+with the **Language** selector; `/help?lang=pt-BR` opens it in that language, and the choice is remembered in the browser.
 *The agents* carries the BPMN 2.0 design of every agent, the multi-agent investigation, the Action Gateway and a
 major incident end to end (`docs/assets/diagrams/*.svg`, also on the project page). They show the target design;
 the systems they name are integration points, and in 0.x the executor is simulated.
