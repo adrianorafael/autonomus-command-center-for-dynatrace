@@ -161,7 +161,7 @@ export interface Approval {
   decidedAt?: string;
   decidedBy?: string; // display name or role, never an e-mail
   comment?: string;
-  /** Written with the decision and read back, so only one of two concurrent decisions executes. */
+  /** The decider's claim (also kept under claim:<approvalId>:<nonce>); of concurrent decisions the earliest claim executes. */
   claim?: string;
   execution?: ExecutionResult;
   demo?: boolean;

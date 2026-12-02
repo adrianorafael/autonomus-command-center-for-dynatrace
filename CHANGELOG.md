@@ -3,6 +3,38 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [Unreleased]
+
+### Fixed (concurrent writers and stale reads in App State)
+- No journal entry is lost any more when workflow runs write the same incident at once: each entry is its own App
+  State key (`journal:<incidentId>:<entryId>`), appended without reading the incident. Gateway audit entries
+  ("Executing", "Done", approvals, expiries) use this path only. Reads merge the keys, newest 150 kept (and at most
+  32 KB per incident); older keys are pruned on write.
+- Changes to an incident's other fields (`add-finding`, `set-status`, mitigation effects, ITSM sync, resolution,
+  post-mortem link) are patches: `updateIncident` re-reads, applies only that change, writes it with a revision and
+  re-applies it if another writer replaced the incident without building on it. The governance sync no longer saves
+  a stale copy over the gateway's journal.
+- An approval no longer gets stuck as "approved" without an execution when App State returns the previous value
+  right after a write (seen on a tenant: 2 of 6 single approvals). A read-back that lags is retried and then trusted;
+  only a different decision counts as a conflict. Each decision attempt writes its own claim key and the earliest
+  claim wins; a decision that read "pending" before another finished is refused instead of overwriting it; a losing
+  attempt puts the approval back to pending; an "approved" record left without an execution for 2 minutes can be
+  decided again.
+- Resolving or closing an incident withdraws its pending approvals with a journal note ("Incident resolved; request
+  withdrawn … Nothing was executed.").
+- Heartbeats are one key per agent, so agents reporting at once no longer erase each other.
+
+### Changed
+- Storage: incidents written from this version keep their journal outside the body. Incidents with an inline journal
+  (0.3.5 and older) still read correctly and are migrated on their next change; `heartbeats` is still read.
+  The `scenario` export includes the new `journal:`, `claim:` and `heartbeat:` keys.
+
+### Known limitation
+- App State offers no compare-and-set (`@dynatrace-sdk/client-state`: `setAppState` is a plain PUT, no version or
+  ETag). Journal appends are now loss-free; field updates and approval decisions are best-effort: two writers within
+  a few requests of each other can still, rarely, lose a field change or both pass the claim check. Concurrent SLO
+  snapshot writes are unchanged.
+
 ## [0.3.5] - 2026-12-02
 
 ### Fixed (hostile review)
@@ -24,6 +56,7 @@ versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
 ### Known limitation
 - App State has no compare-and-set: concurrent workflow runs writing the same incident can still lose a journal entry.
+  (Journal loss fixed in [Unreleased]; field updates remain best-effort.)
 
 ## [0.3.4] - 2026-12-02
 

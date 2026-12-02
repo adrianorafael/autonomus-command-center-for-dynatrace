@@ -5,7 +5,7 @@
  */
 import { serviceLevelObjectivesClient, serviceLevelObjectivesEvaluationClient } from "@dynatrace-sdk/client-service-level-objectives";
 import { evaluateCoverage } from "./coverage";
-import { expireApprovals, requestAction } from "./gateway";
+import { expireApprovals, requestAction, withdrawApprovals } from "./gateway";
 import type { SloStatus } from "./model";
 import { draftPostmortem } from "./postmortem";
 import { problemStatusQuery, Q_BIZEVENT_PROVIDERS, Q_NODE_COUNTS } from "./queries";
@@ -100,12 +100,11 @@ export async function syncGovernance(store: AccStore) {
       confidence: 1, // a deterministic bookkeeping step, not a guess
     });
     if (outcome.outcome === "executed") {
-      const fresh = await store.getIncident(inc.id);
-      if (fresh) {
-        fresh.itsm = { ...fresh.itsm, system: config.itsm, incident: `SIM-INC-${inc.id.slice(-5)}`, lastSyncAt: new Date().toISOString() };
-        await store.saveIncident(fresh);
-        created++;
-      }
+      // Patch only the ITSM reference on a fresh read: other runs may have changed the incident meanwhile.
+      const done = await store.updateIncident(inc.id, (fresh) => {
+        fresh.itsm = { ...fresh.itsm, system: config.itsm, incident: fresh.itsm.incident ?? `SIM-INC-${inc.id.slice(-5)}`, lastSyncAt: new Date().toISOString() };
+      });
+      if (done) created++;
     }
   }
   // Resolve incidents whose Dynatrace problem closed (demo incidents have no real problem and are skipped).
@@ -117,10 +116,19 @@ export async function syncGovernance(store: AccStore) {
     const closed = new Set(rows.filter((r) => r["event.status"] === "CLOSED").map((r) => String(r["event.id"])));
     for (const inc of open) {
       if (!inc.problemId || !closed.has(inc.problemId)) continue;
-      const done = advance(inc, "resolved", "governance-agent", "Dynatrace closed the problem; the ITSM incident is resolved with it.");
-      done.agents = done.agents.map((x) => (x.state === "working" || x.state === "waiting" ? { ...x, state: "done" } : x));
-      await store.saveIncident(done);
-      resolved++;
+      let changed = false;
+      await store.updateIncident(inc.id, (fresh) => {
+        changed = false;
+        if (fresh.status === "resolved" || fresh.status === "closed") return; // another run got there first
+        const done = advance(fresh, "resolved", "governance-agent", "Dynatrace closed the problem; the ITSM incident is resolved with it.");
+        done.agents = done.agents.map((x) => (x.state === "working" || x.state === "waiting" ? { ...x, state: "done" } : x));
+        changed = true;
+        return done;
+      });
+      if (changed) {
+        resolved++;
+        await withdrawApprovals(store, inc.id, "resolved");
+      }
     }
   }
   const expired = await expireApprovals(store);
@@ -133,9 +141,14 @@ export async function postmortemContext(store: AccStore) {
   const pending = incidents.filter((i) => (i.status === "resolved" || i.status === "closed") && !i.postmortemId).reverse()[0];
   if (!pending) return { incidentId: "", context: "" };
   const pm = draftPostmortem(pending);
+  // Link the draft on a fresh read (patch only postmortemId); a concurrent run that linked one first wins.
+  let taken = false;
+  await store.updateIncident(pending.id, (fresh) => {
+    taken = !!fresh.postmortemId && fresh.postmortemId !== pm.id;
+    if (!taken) fresh.postmortemId = pm.id;
+  });
+  if (taken) return { incidentId: "", context: "" };
   await store.savePostmortem(pm);
-  pending.postmortemId = pm.id;
-  await store.saveIncident(pending);
   // Computed facts first: the model should quote durations, not derive them from timestamps.
   const mins = (from?: string, to?: string) => (from && to ? `${Math.max(0, Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60000))} minutes` : "unknown");
   const facts = [
