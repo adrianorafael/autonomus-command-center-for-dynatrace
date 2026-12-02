@@ -28,7 +28,7 @@ export const SeverityChip = ({ severity }: { severity: Severity }) => (
   </Chip>
 );
 
-const LEVEL_COLOR: Record<AutonomyLevel, ChipColor> = { L0: "neutral", L1: "primary", L2: "warning", L3: "success" };
+export const LEVEL_COLOR: Record<AutonomyLevel, ChipColor> = { L0: "neutral", L1: "primary", L2: "warning", L3: "success" };
 
 /** Autonomy level chip. L2 is amber because a person decides; L3 means the agent acts and informs. */
 export const LevelChip = ({ level, long = false }: { level: AutonomyLevel; long?: boolean }) => (

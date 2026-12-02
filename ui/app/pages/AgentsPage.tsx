@@ -1,130 +1,145 @@
 /**
- * Agent catalog and health — "Which agents exist, are they installed and healthy, and who is accountable?"
- * Each card pairs the agent's role with its Dynatrace Intelligence step, autonomy ceiling, workflow
- * state on this tenant and last heartbeat. The RACI below makes accountability explicit: a person
- * is always accountable, even when an agent is responsible.
+ * Agent team — "Which agents exist, are they healthy, and who is accountable?"
+ * A KPI strip, then the grid of agents (focal point): every card has the same anatomy, so success
+ * rate and last run compare at a glance; the card that needs attention gets the warning outline.
+ * Figures come from the agents' workflow executions on this tenant and from App State heartbeats;
+ * the RACI below keeps accountability explicit.
  */
-import React, { useEffect, useState } from "react";
-import { PageLayout, Flex, Grid, Surface } from "@dynatrace/strato-components/layouts";
-import { Heading, Text, Strong } from "@dynatrace/strato-components/typography";
-import { Chip } from "@dynatrace/strato-components/content";
-import { Button } from "@dynatrace/strato-components/buttons";
+import React, { useState } from "react";
+import { PageLayout, Flex, Grid } from "@dynatrace/strato-components/layouts";
+import { Heading, Text } from "@dynatrace/strato-components/typography";
 import { DataTable } from "@dynatrace/strato-components/tables";
-import { showToast } from "@dynatrace/strato-components/notifications";
-import { AutomationEngineIcon, PlayIcon } from "@dynatrace/strato-icons";
+import { MessageContainer } from "@dynatrace/strato-components/content";
+import { ToggleButtonGroup } from "@dynatrace/strato-components/forms";
+import { AiIcon, BarChartIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
-import { workflowsClient } from "@dynatrace-sdk/client-automation";
 import { useAcc } from "../data/AccContext";
-import { LevelChip, PageTitle, Panel, Subtle } from "../components/ui";
-import { ago } from "../components/format";
-import { AGENTS, type AgentInfo } from "../core/agents";
+import { Panel, Subtle } from "../components/ui";
+import { AGENTS } from "../core/agents";
+import { AgentCard, Dot, ORIGIN_TEXT, type Tone, type WfLoad } from "../components/agents/AgentCard";
+import { AgentsSummary } from "../components/agents/AgentsSummary";
+import { useAgentWorkflows, useExecutions } from "../components/agents/useAgentWorkflows";
+import { RANGES, type RangeId } from "../components/agents/executionStats";
 
-interface WfState {
-  id: string;
-  title: string;
-  isDeployed?: boolean;
-  lastState?: string;
-  lastAt?: string;
-}
+/** Display order of the mockup: command, investigation, records, budgets, action, learning, coverage, external. */
+const ORDER = ["incident-commander", "sre-agent", "remediation-agent", "governance-agent", "slo-agent", "postmortem-agent", "coverage-agent", "external-agent"];
+const ordered = [...AGENTS].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
 
-function useAgentWorkflows(offline: boolean) {
-  const [wfs, setWfs] = useState<WfState[] | undefined>(offline ? [] : undefined);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    if (offline) return;
-    workflowsClient
-      .getWorkflows({ search: "ACC ·", limit: 50 })
-      .then((r) =>
-        setWfs(
-          r.results.map((w) => ({
-            id: w.id,
-            title: w.title,
-            isDeployed: w.isDeployed,
-            lastState: w.lastExecution?.state,
-            lastAt: w.lastExecution?.startedAt ? new Date(w.lastExecution.startedAt).toISOString() : undefined,
-          })),
-        ),
-      )
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [offline]);
-  return { wfs, error };
-}
+const LEGEND_STATES: { tone: Tone; text: string }[] = [
+  { tone: "working", text: "working" },
+  { tone: "waiting", text: "waits for a person" },
+  { tone: "done", text: "succeeded" },
+  { tone: "failed", text: "failed" },
+  { tone: "idle", text: "idle" },
+];
 
-const AgentCard = ({ a, wf, offline }: { a: AgentInfo; wf?: WfState; offline: boolean }) => {
-  const { heartbeats } = useAcc();
-  const hb = heartbeats[a.id];
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    if (!wf) return;
-    setBusy(true);
-    try {
-      await workflowsClient.runWorkflow({ id: wf.id, body: { input: {}, params: { startedBy: "ACC agent catalog" } } });
-      showToast({ type: "success", title: "Agent started", message: a.workflowTitle });
-    } catch (e) {
-      showToast({ type: "critical", title: "Could not start the agent", message: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
-  const installed = !!wf;
-  return (
-    <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8, borderTop: `3px solid ${a.orchestrated ? Colors.Border.Primary.Accent : Colors.Charts.Categorical.Color08.Default}` }}>
-      <Flex justifyContent="space-between" alignItems="center" gap={8}>
-        <Heading level={5}>{a.name}</Heading>
-        <LevelChip level={a.maxLevel} />
-      </Flex>
-      <Text textStyle="small">{a.role}</Text>
-      <Subtle>Trigger: {a.trigger}</Subtle>
-      <Subtle>Dynatrace Intelligence: {a.intelligence}</Subtle>
-      <Flex gap={6} flexWrap="wrap" alignItems="center">
-        {a.orchestrated && <Chip size="condensed" color="primary">orchestrated, not re-implemented</Chip>}
-        {a.workflowTitle ? (
-          <Chip size="condensed" color={installed ? (wf?.isDeployed === false ? "warning" : "success") : "neutral"}>
-            {offline ? "workflow: preview" : installed ? `workflow ${wf?.isDeployed === false ? "not deployed" : "installed"}` : "workflow not installed"}
-          </Chip>
-        ) : (
-          <Chip size="condensed">planned</Chip>
-        )}
-        {wf?.lastState && <Chip size="condensed" color={wf.lastState === "SUCCESS" ? "success" : wf.lastState === "ERROR" ? "critical" : "neutral"}>last run {wf.lastState.toLowerCase()} {ago(wf.lastAt)}</Chip>}
-      </Flex>
-      {hb && (
-        <Text textStyle="small">
-          <Strong>Heartbeat {ago(hb.lastRunAt)}:</Strong> {hb.lastOutcome} · {hb.lastMessage}
-        </Text>
-      )}
-      {installed && !a.orchestrated && (
-        <Button disabled={busy} onClick={() => void run()} style={{ alignSelf: "flex-start" }}>
-          <Button.Prefix>
-            <PlayIcon />
-          </Button.Prefix>
-          Run now
-        </Button>
-      )}
-    </Surface>
-  );
-};
+const Swatch = ({ kind }: { kind: "acc" | "dynatrace" | "external" }) => (
+  <span
+    aria-hidden
+    style={{
+      display: "inline-block",
+      width: 12,
+      height: 12,
+      borderRadius: 3,
+      background: kind === "acc" ? Colors.Background.Container.Neutral.Emphasized : kind === "dynatrace" ? Colors.Background.Container.Primary.Emphasized : "transparent",
+      border: kind === "external" ? `1px dashed ${Colors.Border.Neutral.Default}` : undefined,
+    }}
+  />
+);
 
 export const AgentsPage = () => {
-  const { offline } = useAcc();
+  const { offline, heartbeats } = useAcc();
+  const [range, setRange] = useState<RangeId>("24h");
   const { wfs, error } = useAgentWorkflows(offline);
-  const find = (title: string) => wfs?.find((w) => title && w.title === title);
+  const { runs, loading, error: execError } = useExecutions(wfs, range);
+  const find = (title: string) => (title ? wfs?.find((w) => w.title === title) : undefined);
+  const { label: rangeLabel, per, ms: rangeMs } = RANGES[range];
+  const load: WfLoad = error ? "error" : wfs === undefined ? "loading" : "ready";
+  // Several catalog agents run as steps of one workflow: the first agent with that title owns its numbers.
+  const owner = (title: string) => AGENTS.find((x) => x.workflowTitle === title);
+
   return (
     <PageLayout.Content>
       <Flex flexDirection="column" padding={24} gap={16}>
-        <PageTitle
-          title="Agents"
-          subtitle="Every agent is a Dynatrace workflow with at least one Dynatrace Intelligence step. Side effects only leave through the Action Gateway."
-          actions={<Chip size="condensed"><AutomationEngineIcon /> {offline ? "workflows: offline preview" : wfs ? `${wfs.length} ACC workflows on this tenant` : "reading workflows…"}</Chip>}
-        />
-        {error && <Subtle>Could not read workflows: {error}</Subtle>}
-        <Grid gridTemplateColumns="repeat(auto-fill, minmax(340px, 1fr))" gap={12}>
-          {AGENTS.map((a) => (
-            <AgentCard key={a.id} a={a} wf={find(a.workflowTitle)} offline={offline} />
-          ))}
+        <AgentsSummary agents={AGENTS} find={find} runs={runs} heartbeats={heartbeats} rangeLabel={rangeLabel} offline={offline} loading={loading || load === "loading"} />
+
+        {offline && (
+          <MessageContainer variant="neutral">
+            <MessageContainer.Description>Offline preview: workflows and executions are read from the tenant when the app runs in Dynatrace. Heartbeats come from App State.</MessageContainer.Description>
+          </MessageContainer>
+        )}
+        {(error || execError) && (
+          <MessageContainer variant="critical">
+            <MessageContainer.Description>Could not read {error ? "workflows" : "executions"}: {error ?? execError}</MessageContainer.Description>
+          </MessageContainer>
+        )}
+
+        <Flex justifyContent="space-between" alignItems="center" gap={12} flexWrap="wrap">
+          <Flex alignItems="center" gap={16} flexWrap="wrap">
+            <Flex alignItems="center" gap={8}>
+              <AiIcon />
+              <Heading level={5}>Agent team</Heading>
+              <Subtle>· {AGENTS.length} in the catalog</Subtle>
+            </Flex>
+            <Flex alignItems="center" gap={12} flexWrap="wrap">
+              {(["acc", "dynatrace", "external"] as const).map((k) => (
+                <Flex key={k} alignItems="center" gap={6}>
+                  <Swatch kind={k} />
+                  <Subtle>{k === "dynatrace" ? "Dynatrace, orchestrated" : k === "external" ? "External via MCP" : ORIGIN_TEXT[k]}</Subtle>
+                </Flex>
+              ))}
+            </Flex>
+            <Flex alignItems="center" gap={12} flexWrap="wrap">
+              {LEGEND_STATES.map((s) => (
+                <Flex key={s.tone} alignItems="center" gap={6}>
+                  <Dot tone={s.tone} hollow={s.tone === "idle"} />
+                  <Text textStyle="small">{s.text}</Text>
+                </Flex>
+              ))}
+            </Flex>
+          </Flex>
+          <Flex alignItems="center" gap={8}>
+            <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Neutral.Subdued }}>
+              <BarChartIcon />
+              <Subtle>bars: {per}</Subtle>
+            </Flex>
+            <ToggleButtonGroup value={range} onChange={(v: string) => setRange(v as RangeId)}>
+              {(Object.keys(RANGES) as RangeId[]).map((r) => (
+                <ToggleButtonGroup.Item key={r} value={r}>
+                  {RANGES[r].label}
+                </ToggleButtonGroup.Item>
+              ))}
+            </ToggleButtonGroup>
+          </Flex>
+        </Flex>
+
+        <Grid gridTemplateColumns="repeat(auto-fill, minmax(380px, 1fr))" gap={12}>
+          {ordered.map((a) => {
+            const wf = find(a.workflowTitle);
+            const own = owner(a.workflowTitle);
+            const stepOf = own && own.id !== a.id ? own.name : undefined;
+            return (
+              <AgentCard
+                key={a.id}
+                a={a}
+                wf={wf}
+                run={wf ? runs[wf.id] : undefined}
+                stepOf={stepOf}
+                hb={heartbeats[a.id]}
+                offline={offline}
+                load={load}
+                loadingRuns={loading}
+                rangeLabel={rangeLabel}
+                rangeMs={rangeMs}
+                per={per}
+              />
+            );
+          })}
         </Grid>
+
         <Panel title="Responsibility matrix (RACI)" question="Who is Responsible, Accountable, Consulted and Informed for each agent's work?">
           <DataTable
-            data={AGENTS}
+            data={ordered}
             rowId={(r) => r.id}
             fullWidth
             columns={[
