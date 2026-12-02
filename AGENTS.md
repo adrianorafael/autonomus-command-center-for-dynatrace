@@ -32,6 +32,6 @@ re-implemented. Official ITIL records live in the customer's ITSM; ACC keeps ref
 - `app.id` must start with `my.`; never deploy the same version twice.
 - App function and action names must differ (`gateway` function vs `request-action` action).
 - `AppHeader.Menus` keeps a single custom child besides `HelpMenu`; put extra header buttons in `AppHeader.ActionItems`.
-- App State has a 400 KB limit per app: the journal is capped at 150 entries per incident.
+- App State has a 400 KB limit per app: the journal keeps the newest 150 entries or 32 KB per incident, whichever comes first (journal entries are separate keys).
 - Apps cannot hold `automation:workflows:write`; agent workflows are installed by `scripts/install-agents.mjs`.
 - The executor is **simulated** in 0.x: policy, approvals, journal and audit are real; the final effect is not.

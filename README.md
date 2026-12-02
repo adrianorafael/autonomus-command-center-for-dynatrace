@@ -186,7 +186,7 @@ the systems they name are integration points, and in 0.x the executor is simulat
 - **ITSM placeholders.** Governance writes `SIM-INC-…` numbers until a ServiceNow or Jira connection exists.
 - **Shared state.** App State is shared by all users of the tenant and has no compare-and-set. Journal entries are
   separate keys, so concurrent runs never lose one; other incident fields are patched on a fresh read (best-effort).
-- **400 KB App State limit.** Journals are capped at 150 entries per incident; remove demo records when done.
+- **400 KB App State limit.** Each incident keeps its newest journal entries, up to 150 or 32 KB (whichever comes first; long AI verdicts fill it sooner); remove demo records when done.
 - **SRE Agent only for major incidents** (P1/P2 or ≥ 500 affected users), to keep AI consumption predictable.
 - **Approvals expire** (60 minutes by default) and nothing runs on expiry.
 - **Global pause** turns every action into a recommendation.
