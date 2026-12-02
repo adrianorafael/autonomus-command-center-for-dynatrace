@@ -139,7 +139,7 @@ const SECTIONS = [
   },
   { id: "pm-learned", label: "What we learned", icon: <IdeaIcon /> },
   { id: "pm-actions", label: "Corrective actions", icon: <ListIcon /> },
-  { id: "pm-bizevents", label: "Suggested business events", icon: <AiIcon /> },
+  { id: "pm-bizevents", label: "Suggested events", icon: <AiIcon /> },
   { id: "pm-sources", label: "Sources", icon: <LinkIcon /> },
 ] as const;
 
@@ -155,19 +155,19 @@ const actionColumns: DataTableColumnDef<PostmortemAction>[] = [
     header: "Action",
     accessor: "text",
     width: "1fr",
-    minWidth: 220,
+    minWidth: 200,
     cell: ({ rowData }) => (
       <DataTable.DefaultCell>
         <Text textStyle="small-emphasized">{rowData.text}</Text>
       </DataTable.DefaultCell>
     ),
   },
-  { id: "owner", header: "Owner (role)", accessor: "ownerRole", width: 150 },
+  { id: "owner", header: "Owner (role)", accessor: "ownerRole", width: 130 },
   {
     id: "due",
     header: "Due",
     accessor: "due",
-    width: 90,
+    width: 72,
     cell: ({ rowData }) => (
       <DataTable.DefaultCell>
         <Text>{dueDate(rowData.due)}</Text>
@@ -178,7 +178,7 @@ const actionColumns: DataTableColumnDef<PostmortemAction>[] = [
     id: "ref",
     header: "Record",
     accessor: (a: PostmortemAction) => a.ref ?? "",
-    width: 150,
+    width: 140,
     cell: ({ rowData }) => (
       <DataTable.DefaultCell>
         {rowData.ref ? (
@@ -256,7 +256,7 @@ export const PostmortemDoc = () => {
         {/* Left rail: review state, table of contents, incident facts. */}
         <Surface
           style={{
-            padding: 14,
+            padding: 16,
             display: "flex",
             flexDirection: "column",
             gap: 12,
@@ -276,7 +276,7 @@ export const PostmortemDoc = () => {
             </Button.Prefix>
             All post-mortems
           </Button>
-          <Flex flexDirection="column" gap={6}>
+          <Flex flexDirection="column" gap={8}>
             <span>
               <Chip size="condensed" color={STATUS[pm.status]}>
                 <Chip.Prefix>
@@ -366,10 +366,10 @@ export const PostmortemDoc = () => {
         {/* The document: one reading column (Nielsen: aesthetic and minimalist design). */}
         <Surface
           style={{
-            padding: 28,
+            padding: 24,
             display: "flex",
             flexDirection: "column",
-            gap: 20,
+            gap: 24,
             minWidth: 0,
           }}
         >
@@ -419,7 +419,7 @@ export const PostmortemDoc = () => {
 
           <Section id="pm-learned">
             <Grid
-              gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))"
+              gridTemplateColumns="repeat(auto-fit, minmax(160px, 1fr))"
               gap={12}
             >
               <LessonCard
@@ -446,6 +446,7 @@ export const PostmortemDoc = () => {
               data={pm.actions}
               rowId={(r) => r.text}
               fullWidth
+              lineWrap
               columns={actionColumns}
             >
               <DataTable.EmptyState>
@@ -460,10 +461,10 @@ export const PostmortemDoc = () => {
           <section id="pm-impact" style={{ scrollMarginTop: 16 }}>
             <Surface
               style={{
-                padding: 14,
+                padding: 16,
                 display: "flex",
                 flexDirection: "column",
-                gap: 10,
+                gap: 12,
                 minWidth: 0,
               }}
             >
@@ -488,7 +489,7 @@ export const PostmortemDoc = () => {
                   No impact figure was recorded for this incident.
                 </Subtle>
               )}
-              <Flex flexDirection="column" gap={6}>
+              <Flex flexDirection="column" gap={8}>
                 {impact.ordersAtRisk !== undefined && (
                   <FactRow label="Orders at risk">
                     {num(impact.ordersAtRisk)}
@@ -527,10 +528,10 @@ export const PostmortemDoc = () => {
             <Surface
               color="primary"
               style={{
-                padding: 14,
+                padding: 16,
                 display: "flex",
                 flexDirection: "column",
-                gap: 10,
+                gap: 12,
                 minWidth: 0,
               }}
             >
@@ -558,7 +559,7 @@ export const PostmortemDoc = () => {
           <section id="pm-sources" style={{ scrollMarginTop: 16 }}>
             <Surface
               style={{
-                padding: 14,
+                padding: 16,
                 display: "flex",
                 flexDirection: "column",
                 gap: 8,

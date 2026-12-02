@@ -53,32 +53,41 @@ export const GovernancePage = () => {
     <PageLayout.Content>
       <Flex flexDirection="column" padding={24} gap={12}>
         {/* Sync strip: visibility of system status, read-only by construction. */}
-        <Surface style={{ padding: "10px 16px", display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-          <Flex alignItems="center" gap={12} style={{ minWidth: 0 }}>
-            <Surface color={g.syncErrors.length ? "critical" : g.system === "none" ? "warning" : g.lastSyncAt && !loading ? "success" : "neutral"} style={{ padding: 8, display: "flex" }} aria-hidden>
-              <SyncIcon />
-            </Surface>
-            <Flex flexDirection="column" gap={0}>
-              <Heading level={5}>
-                {g.system === "none" ? "No ITSM configured" : g.lastSyncAt ? `${itsm} last synced ${ago(g.lastSyncAt)}` : `${itsm}: no sync yet`}
-              </Heading>
-              <Subtle>
-                {g.itsmEntries24h} ITSM journal {g.itsmEntries24h === 1 ? "entry" : "entries"} in 24 h ·{" "}
-                {g.syncErrors.length ? `${g.syncErrors.length} record${g.syncErrors.length > 1 ? "s" : ""} with a sync error` : "no record with a sync error"}
-              </Subtle>
+        <Surface style={{ padding: 16, display: "flex", alignItems: "flex-start", gap: 12 }}>
+          <Surface
+            color={g.syncErrors.length ? "critical" : g.system === "none" ? "warning" : g.lastSyncAt && !loading ? "success" : "neutral"}
+            style={{ padding: 8, display: "flex", flex: "none" }}
+            aria-hidden
+          >
+            <SyncIcon />
+          </Surface>
+          <Flex flexDirection="column" gap={8} style={{ flex: 1, minWidth: 0 }}>
+            <Flex justifyContent="space-between" alignItems="center" gap={16} flexWrap="wrap">
+              <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
+                <Heading level={5}>
+                  {g.system === "none" ? "No ITSM configured" : g.lastSyncAt ? `${itsm} last synced ${ago(g.lastSyncAt)}` : `${itsm}: no sync yet`}
+                </Heading>
+                <Subtle>
+                  {g.itsmEntries24h} ITSM journal {g.itsmEntries24h === 1 ? "entry" : "entries"} in 24 h ·{" "}
+                  {g.syncErrors.length ? `${g.syncErrors.length} record${g.syncErrors.length > 1 ? "s" : ""} with a sync error` : "no record with a sync error"}
+                </Subtle>
+              </Flex>
+              <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
+                <ViewIcon />
+                <Subtle>Read-only: the official record lives in the ITSM</Subtle>
+              </Flex>
             </Flex>
-          </Flex>
-          <Flex gap={6} flexWrap="wrap">
-            <Chip size="condensed">Incidents · {g.openIncidentRecords} open</Chip>
-            <Chip size="condensed">Changes · {g.changes.length} referenced</Chip>
-            <Chip size="condensed">Problems · {g.problems.length} referenced</Chip>
-            <Chip size="condensed" color="warning">
-              Simulated ITSM executor: numbers are placeholders
-            </Chip>
-          </Flex>
-          <Flex alignItems="center" gap={6} style={{ marginLeft: "auto", color: Colors.Text.Neutral.Subdued }}>
-            <ViewIcon />
-            <Subtle>Read-only: the official record lives in the ITSM</Subtle>
+            <Flex alignItems="center" gap={8} flexWrap="wrap">
+              <Chip size="condensed">Incidents · {g.openIncidentRecords} open</Chip>
+              <Chip size="condensed">Changes · {g.changes.length} referenced</Chip>
+              <Chip size="condensed">Problems · {g.problems.length} referenced</Chip>
+              <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Warning.Default }}>
+                <WarningIcon />
+                <Text textStyle="small" style={{ color: Colors.Text.Warning.Default }}>
+                  Simulated ITSM executor: record numbers are placeholders
+                </Text>
+              </Flex>
+            </Flex>
           </Flex>
         </Surface>
 
@@ -183,8 +192,8 @@ export const GovernancePage = () => {
 
           {/* Right rail: recurrence and sync log */}
           <Flex flexDirection="column" gap={12} style={{ minWidth: 0 }}>
-            <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-              <Flex alignItems="center" gap={6}>
+            <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+              <Flex alignItems="center" gap={8}>
                 <RepeatIcon />
                 <Heading level={5}>Repeat incidents, 30 days</Heading>
               </Flex>
@@ -193,14 +202,14 @@ export const GovernancePage = () => {
               ))}
               {!g.recurrence.some((r) => r.count > 1) && <Subtle>No service had more than one ACC incident in the last 30 days.</Subtle>}
             </Surface>
-            <Surface style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-              <Flex alignItems="center" gap={6}>
+            <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+              <Flex alignItems="center" gap={8}>
                 <ListIcon />
                 <Heading level={5}>Sync log</Heading>
               </Flex>
               {g.log.slice(0, LOG_ROWS).map((e, i) => (
                 <Flex key={e.id} gap={8} style={{ paddingTop: i ? 8 : 0, borderTop: i ? `1px solid ${Colors.Border.Neutral.Default}` : undefined }}>
-                  <Text textStyle="small" style={{ fontFamily: "monospace", color: Colors.Text.Neutral.Subdued, flex: "none" }}>
+                  <Text textStyle="small" style={{ fontFamily: "monospace", color: Colors.Text.Neutral.Subdued, flex: "none", fontVariantNumeric: "tabular-nums" }}>
                     {stamp(e.at)}
                   </Text>
                   <Flex flexDirection="column" gap={4} style={{ minWidth: 0 }}>
@@ -214,7 +223,7 @@ export const GovernancePage = () => {
                 </Flex>
               ))}
               {g.log.length === 0 && (
-                <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued }}>
+                <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
                   <WarningIcon />
                   <Subtle>No ITSM entry in the journal yet.</Subtle>
                 </Flex>
