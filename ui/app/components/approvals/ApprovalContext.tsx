@@ -3,12 +3,13 @@
  * this approval (journal entries that reference it). Lower tone than the decision in the centre.
  */
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Link, Strong, Text } from "@dynatrace/strato-components/typography";
 import { AccountIcon, ArrowRightIcon, HistoryIcon, LockIcon, TimelineEventIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
-import { Panel, SeverityChip, StatusChip, Subtle } from "../ui";
+import { SeverityChip, StatusChip, Subtle } from "../ui";
+import { Card, NUM } from "../incident/Card";
 import { clock, money, num } from "../format";
 import { agentName } from "../../core/agents";
 import type { Approval, Incident, JournalEntry } from "../../core/model";
@@ -16,29 +17,28 @@ import { Elapsed, LiveMark, MONO, isOpen } from "../incident/live";
 import { deciderName } from "./decision";
 
 export const IncidentSummary = ({ inc, incidentId }: { inc?: Incident; incidentId?: string }) => {
-  const navigate = useNavigate();
   if (!incidentId) {
     return (
-      <Panel title="Incident" icon={<TimelineEventIcon />}>
+      <Card title="Incident" icon={<TimelineEventIcon />}>
         <Subtle>This request is not linked to an incident.</Subtle>
-      </Panel>
+      </Card>
     );
   }
   if (!inc) {
     return (
-      <Panel title="Incident" icon={<TimelineEventIcon />}>
+      <Card title="Incident" icon={<TimelineEventIcon />}>
         <Subtle>{incidentId} is not in ACC any more.</Subtle>
-      </Panel>
+      </Card>
     );
   }
   const open = isOpen(inc);
   return (
-    <Panel
+    <Card
       title="Incident"
       icon={<TimelineEventIcon />}
-      actions={
+      meta={
         open ? (
-          <Flex alignItems="center" gap={6}>
+          <Flex alignItems="center" gap={8}>
             <LiveMark />
             <Elapsed from={inc.declaredAt} style={{ fontWeight: 700 }} />
           </Flex>
@@ -54,26 +54,26 @@ export const IncidentSummary = ({ inc, incidentId }: { inc?: Incident; incidentI
       </Flex>
       <Text style={{ overflowWrap: "anywhere" }}>{inc.title}</Text>
       {inc.impact && inc.impact.source !== "none" && (
-        <Flex gap={16} flexWrap="wrap">
+        <Flex gap={24} flexWrap="wrap">
           <Flex flexDirection="column">
-            <Text style={{ ...MONO, fontSize: 24, lineHeight: "30px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{num(inc.impact.ordersAtRisk)}</Text>
+            <Text style={{ ...NUM, fontSize: 24, lineHeight: "30px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{num(inc.impact.ordersAtRisk)}</Text>
             <Subtle>orders at risk</Subtle>
           </Flex>
           <Flex flexDirection="column">
-            <Text style={{ ...MONO, fontSize: 24, lineHeight: "30px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{money(inc.impact.revenueAtRisk)}</Text>
+            <Text style={{ ...NUM, fontSize: 24, lineHeight: "30px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{money(inc.impact.revenueAtRisk)}</Text>
             <Subtle>revenue at risk</Subtle>
           </Flex>
         </Flex>
       )}
-      <Link as="button" type="button" onClick={() => navigate(`/incidents/${inc.id}`)} style={{ display: "inline-flex", alignItems: "center", gap: 4, alignSelf: "flex-start" }}>
+      <Link as={RouterLink} to={`/incidents/${inc.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, alignSelf: "flex-start" }}>
         Open the war room <ArrowRightIcon size="small" />
       </Link>
-    </Panel>
+    </Card>
   );
 };
 
 export const WhoApproves = ({ a }: { a: Approval }) => (
-  <Panel title="Who can approve" icon={<LockIcon />}>
+  <Card title="Who can approve" icon={<LockIcon />}>
     <Flex alignItems="flex-start" gap={8}>
       <AccountIcon />
       <Flex flexDirection="column" style={{ minWidth: 0 }}>
@@ -84,7 +84,7 @@ export const WhoApproves = ({ a }: { a: Approval }) => (
     <Subtle>
       You are signed in as {deciderName()}. The decision is recorded under this name; this version does not check the approver role.
     </Subtle>
-  </Panel>
+  </Card>
 );
 
 /** Audit trail: every journal entry that references the approval, then "waiting" while it is pending. */
@@ -94,7 +94,7 @@ export const AuditTrail = ({ a, inc }: { a: Approval; inc?: Incident }) => {
   if (rows.length === 0) rows.push({ at: a.requestedAt, who: agentName(String(a.request.requestedBy)), text: "Requested through the Action Gateway." });
   if (a.status === "pending") rows.push({ who: "", text: "Waiting for the decision", tone: Colors.Text.Warning.Default });
   return (
-    <Panel title="Audit trail" icon={<HistoryIcon />} actions={<Subtle>append-only</Subtle>}>
+    <Card title="Audit trail" icon={<HistoryIcon />} meta={<Subtle>append-only</Subtle>}>
       <Flex flexDirection="column" gap={0}>
         {rows.map((r, i) => (
           <div key={`${r.at ?? "now"}-${i}`} style={{ display: "grid", gridTemplateColumns: "14px 64px minmax(0, 1fr)", gap: 8, alignItems: "start" }}>
@@ -115,7 +115,7 @@ export const AuditTrail = ({ a, inc }: { a: Approval; inc?: Incident }) => {
             <Text textStyle="small" style={{ ...MONO, color: r.tone ?? Colors.Text.Neutral.Default, fontWeight: 600 }}>
               {r.at ? clock(r.at) : "now"}
             </Text>
-            <Text textStyle="small" style={{ paddingBottom: 10, overflowWrap: "anywhere", color: r.tone }}>
+            <Text textStyle="small" style={{ paddingBottom: 12, overflowWrap: "anywhere", color: r.tone }}>
               {r.who && <Strong>{r.who} </Strong>}
               {r.text}
             </Text>
@@ -123,6 +123,6 @@ export const AuditTrail = ({ a, inc }: { a: Approval; inc?: Incident }) => {
         ))}
       </Flex>
       {!inc && a.incidentId && <Subtle>The incident journal is not available, so only the request is shown.</Subtle>}
-    </Panel>
+    </Card>
   );
 };

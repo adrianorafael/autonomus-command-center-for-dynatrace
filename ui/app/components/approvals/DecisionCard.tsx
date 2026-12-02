@@ -3,7 +3,7 @@
  * radius and the way back all come before the buttons. Approve is the only filled colour on the screen.
  */
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import { Flex, Grid, Surface } from "@dynatrace/strato-components/layouts";
 import { Heading, Link, Strong, Text } from "@dynatrace/strato-components/typography";
 import { Button } from "@dynatrace/strato-components/buttons";
@@ -27,17 +27,17 @@ const Block = ({ title, icon, children, extra }: { title: string; icon: React.Re
       background: Colors.Background.Container.Neutral.Subdued,
       border: `1px solid ${Colors.Border.Neutral.Default}`,
       borderRadius: Borders.Radius.Container.Default,
-      padding: "11px 13px",
+      padding: 12,
       display: "flex",
       flexDirection: "column",
       gap: 8,
       minWidth: 0,
     }}
   >
-    <Flex alignItems="center" gap={6}>
-      <span style={{ color: Colors.Text.Neutral.Subdued, display: "inline-flex" }}>{icon}</span>
+    <Flex alignItems="center" gap={8} style={{ minHeight: 24 }}>
+      <span style={{ color: Colors.Text.Neutral.Subdued, display: "inline-flex", flex: "none" }}>{icon}</span>
       <Strong>{title}</Strong>
-      {extra && <span style={{ marginLeft: "auto" }}>{extra}</span>}
+      {extra && <span style={{ marginLeft: "auto", flex: "none", display: "inline-flex" }}>{extra}</span>}
     </Flex>
     {children}
   </div>
@@ -52,7 +52,7 @@ const Deadline = ({ a }: { a: Approval }) => {
           flexDirection: "column",
           alignItems: "flex-end",
           gap: 2,
-          padding: "8px 14px",
+          padding: 12,
           borderRadius: Borders.Radius.Container.Default,
           border: `1px solid ${Colors.Border.Warning.Accent}`,
           background: Colors.Background.Container.Warning.Default,
@@ -70,7 +70,7 @@ const Deadline = ({ a }: { a: Approval }) => {
   }
   const tone = a.status === "approved" ? Colors.Text.Success.Default : a.status === "rejected" ? Colors.Text.Critical.Default : Colors.Text.Neutral.Subdued;
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, padding: "8px 14px", borderRadius: Borders.Radius.Container.Default, border: `1px solid ${Colors.Border.Neutral.Default}`, flexShrink: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, padding: 12, borderRadius: Borders.Radius.Container.Default, border: `1px solid ${Colors.Border.Neutral.Default}`, flexShrink: 0 }}>
       <Text style={{ fontWeight: 700, textTransform: "capitalize", color: tone }}>{a.status}</Text>
       <Subtle>
         {a.decidedBy ? `by ${a.decidedBy} · ` : ""}
@@ -81,7 +81,6 @@ const Deadline = ({ a }: { a: Approval }) => {
 };
 
 export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: Incident; busy: boolean; onDecide: (d: "approved" | "rejected") => void }) => {
-  const navigate = useNavigate();
   const label = ACTION_LABELS[a.request.action];
   const provider = typeof a.request.params?.provider === "string" ? a.request.params.provider : undefined;
   // The incident's leading hypothesis justifies a mitigation; other requests (a freeze, a ticket) carry their own reason only.
@@ -93,10 +92,10 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
   const pending = a.status === "pending";
 
   return (
-    <Surface style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16, minWidth: 0, borderTop: `3px solid ${pending ? Colors.Border.Warning.Accent : Colors.Border.Neutral.Default}` }}>
+    <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 16, minWidth: 0, borderTop: `3px solid ${pending ? Colors.Border.Warning.Accent : Colors.Border.Neutral.Default}` }}>
       <Flex gap={16} alignItems="flex-start">
         <Flex flexDirection="column" gap={8} style={{ flex: 1, minWidth: 0 }}>
-          <Flex gap={6} alignItems="center" flexWrap="wrap">
+          <Flex gap={8} alignItems="center" flexWrap="wrap">
             <LevelChip level={a.level} long />
             <Chip size="condensed">{ACTION_CATEGORY[a.request.action]}</Chip>
             {provider && (
@@ -115,10 +114,11 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
               in {a.request.environment}
             </Text>
           </Heading>
-          <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued }}>
-            <SecurityIcon size="small" />
+          <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
+            <SecurityIcon size="small" style={{ flex: "none" }} />
             <Text textStyle="small">
-              Requested through the <Strong>Action Gateway</Strong> by <Strong>{agentName(String(a.request.requestedBy))}</Strong>
+              Requested by <Strong>{agentName(String(a.request.requestedBy))}</Strong> through the <Strong>Action Gateway</Strong> at{" "}
+              <span style={MONO}>{clock(a.requestedAt)}</span>
             </Text>
           </Flex>
           <Flex alignItems="center" gap={8} flexWrap="wrap">
@@ -126,16 +126,14 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
               <>
                 <Subtle>For incident</Subtle>
                 {inc && <SeverityChip severity={inc.severity} />}
-                <Link as="button" type="button" onClick={() => navigate(`/incidents/${a.incidentId}`)} style={{ ...MONO, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  {a.incidentId} <ArrowRightIcon size="small" />
+                <Link as={RouterLink} to={`/incidents/${a.incidentId}`} style={{ ...MONO, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  {a.incidentId}
+                  <ArrowRightIcon size="small" />
                 </Link>
               </>
             ) : (
               <Subtle>Not linked to an incident</Subtle>
             )}
-            <Text textStyle="small" style={{ ...MONO, color: Colors.Text.Neutral.Subdued }}>
-              · requested at {clock(a.requestedAt)}
-            </Text>
           </Flex>
         </Flex>
         <Deadline a={a} />
@@ -154,7 +152,7 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
       >
         <Text style={{ overflowWrap: "anywhere" }}>{a.request.reason}</Text>
         {hyp && hyp.evidence.length > 0 && (
-          <Flex flexDirection="column" gap={6}>
+          <Flex flexDirection="column" gap={8}>
             <Subtle>
               Evidence for the {hyp.status === "confirmed" ? "confirmed" : "leading"} hypothesis · {agentName(hyp.agent)}
             </Subtle>
@@ -168,7 +166,7 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
         )}
       </Block>
 
-      <Grid gridTemplateColumns="repeat(auto-fit, minmax(200px, 1fr))" gap={12}>
+      <Grid gridTemplateColumns="repeat(auto-fit, minmax(220px, 1fr))" gap={12}>
         <Block title="What will happen" icon={<PlayIcon />}>
           <Text>
             <Strong>{label}</Strong> on <span style={MONO}>{a.request.target}</span> in {a.request.environment}
@@ -189,9 +187,9 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
           <Subtle>The executor is simulated in this version: policy, approval, journal and audit are real; the change on the target system is not.</Subtle>
         </Block>
         <Block title="Blast radius" icon={<TargetFilledIcon />}>
-          <Flex gap={6} flexWrap="wrap">
+          <Flex gap={8} flexWrap="wrap">
             {radius.map((s) => (
-              <Chip key={s} size="condensed">
+              <Chip key={s} size="condensed" style={{ maxWidth: "100%" }}>
                 <Chip.Prefix>
                   <ServicesIcon />
                 </Chip.Prefix>
@@ -212,7 +210,7 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
           <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
             After you approve
           </Text>
-          <Grid gridTemplateColumns="repeat(auto-fit, minmax(180px, 1fr))" gap={12}>
+          <Grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap={12}>
             {[
               ["Audit first", "Your decision is written to the incident journal before anything runs."],
               ["Policy checked again", "The Action Gateway re-checks the autonomy policy, then executes."],
@@ -246,7 +244,7 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
         </Flex>
       )}
 
-      <Flex flexDirection="column" gap={8} style={{ paddingTop: 14, borderTop: `1px solid ${Colors.Border.Neutral.Default}` }}>
+      <Flex flexDirection="column" gap={8} style={{ paddingTop: 16, borderTop: `1px solid ${Colors.Border.Neutral.Default}` }}>
         {pending ? (
           <>
             <Flex gap={8} flexWrap="wrap" alignItems="center">
@@ -269,13 +267,13 @@ export const DecisionCard = ({ a, inc, busy, onDecide }: { a: Approval; inc?: In
                 </Button.Suffix>
               </Button>
             </Flex>
-            <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued }}>
+            <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
               <AccountIcon size="small" />
               <Text textStyle="small">
                 Approver role: <Strong>{a.approverRole}</Strong>. ACC records the decision as {deciderName()}.
               </Text>
             </Flex>
-            <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued }}>
+            <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
               <ChatIcon size="small" />
               <Text textStyle="small">{a.channel === "app" ? "Waiting in this app." : `Also sent by ${CHANNEL[a.channel]}.`} The first answer counts.</Text>
             </Flex>

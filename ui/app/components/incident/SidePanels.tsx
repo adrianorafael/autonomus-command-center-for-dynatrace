@@ -23,8 +23,8 @@ import {
   XmarkIcon,
 } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
-import Borders from "@dynatrace/strato-design-tokens/borders";
-import { LevelChip, Panel, Subtle } from "../ui";
+import { LevelChip, Subtle } from "../ui";
+import { Card, InnerBox, NUM } from "./Card";
 import { ago, clock, money, num } from "../format";
 import { agentName } from "../../core/agents";
 import { ACTION_LABELS } from "../../core/policy";
@@ -37,7 +37,7 @@ const Row = ({ label, value, tone }: { label: React.ReactNode; value: React.Reac
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
       {label}
     </Text>
-    <Text style={{ ...MONO, fontWeight: 600, color: tone }}>{value}</Text>
+    <Text style={{ ...NUM, fontWeight: 600, color: tone }}>{value}</Text>
   </Flex>
 );
 
@@ -46,20 +46,20 @@ const SOURCE: Record<NonNullable<Incident["impact"]>["source"], string> = { bize
 export const ImpactPanel = ({ inc }: { inc: Incident }) => {
   const i = inc.impact;
   return (
-    <Panel title="Impact now" icon={<MoneyIcon />} actions={i ? <Subtle>{SOURCE[i.source]}</Subtle> : undefined}>
+    <Card title="Impact now" icon={<MoneyIcon />} meta={i ? <Subtle>{SOURCE[i.source]}</Subtle> : undefined}>
       {!i || i.source === "none" ? (
         <Subtle>No business impact measured. Business events for this flow would make it visible here.</Subtle>
       ) : (
         <Flex flexDirection="column" gap={8}>
           <Flex alignItems="baseline" gap={8} flexWrap="wrap">
-            <Text style={{ ...MONO, fontSize: 36, lineHeight: "40px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{num(i.ordersAtRisk)}</Text>
+            <Text style={{ ...NUM, fontSize: 36, lineHeight: "40px", fontWeight: 700, color: Colors.Text.Critical.Default }}>{num(i.ordersAtRisk)}</Text>
             <Subtle>orders at risk</Subtle>
           </Flex>
           <Row label="Revenue at risk" value={money(i.revenueAtRisk)} tone={i.revenueAtRisk ? Colors.Text.Critical.Default : undefined} />
           <Row label="Affected users" value={num(i.affectedUsers)} />
         </Flex>
       )}
-    </Panel>
+    </Card>
   );
 };
 
@@ -67,7 +67,7 @@ export const EntitiesPanel = ({ inc, pending }: { inc: Incident; pending: Approv
   const approvers = [...new Set(pending.map((a) => a.approverRole))];
   const room = inc.humanWarRoom;
   return (
-    <Panel title="Affected entities" icon={<ServicesIcon />} actions={<Subtle>{inc.services.length}</Subtle>}>
+    <Card title="Affected entities" icon={<ServicesIcon />} meta={<Subtle>{inc.services.length}</Subtle>}>
       <Flex flexDirection="column" gap={6}>
         {inc.services.map((s) => (
           <Flex key={s} alignItems="center" gap={8} style={{ minWidth: 0 }}>
@@ -109,7 +109,7 @@ export const EntitiesPanel = ({ inc, pending }: { inc: Incident; pending: Approv
           ))}
         {approvers.length === 0 && !(room?.open && room.joinedRoles.length) && <Subtle>Nobody paged yet.</Subtle>}
       </Flex>
-    </Panel>
+    </Card>
   );
 };
 
@@ -117,9 +117,9 @@ export const ItsmPanel = ({ inc }: { inc: Incident }) => {
   const t = inc.itsm;
   if (t.system === "none") {
     return (
-      <Panel title="ITSM records" icon={<HistoryIcon />}>
+      <Card title="ITSM records" icon={<HistoryIcon />}>
         <Subtle>No ITSM connected. ACC keeps the journal; official records live in your ITSM.</Subtle>
-      </Panel>
+      </Card>
     );
   }
   const status = t.syncError ? (
@@ -141,14 +141,14 @@ export const ItsmPanel = ({ inc }: { inc: Incident }) => {
     </Flex>
   );
   return (
-    <Panel title="ITSM records" icon={<HistoryIcon />} actions={status}>
+    <Card title="ITSM records" icon={<HistoryIcon />} meta={status}>
       <Flex flexDirection="column" gap={4}>
         {rec(t.incident, "Incident")}
         {t.problem && rec(t.problem, "Problem")}
         {(t.changes ?? []).map((c) => rec(c, "Change"))}
         {t.syncError && <Subtle style={{ color: Colors.Text.Critical.Default }}>{t.syncError}</Subtle>}
       </Flex>
-    </Panel>
+    </Card>
   );
 };
 
@@ -156,7 +156,7 @@ export const HypothesesPanel = ({ inc }: { inc: Incident }) => {
   const list = [...inc.hypotheses].sort((a, b) => (a.status === "discarded" ? 1 : 0) - (b.status === "discarded" ? 1 : 0) || b.confidence - a.confidence);
   const leader = list.find((h) => h.status !== "discarded");
   return (
-    <Panel title="Hypotheses" icon={<AiIcon />} actions={<Subtle>by confidence</Subtle>}>
+    <Card title="Hypotheses" icon={<AiIcon />} meta={<Subtle>by confidence</Subtle>}>
       <Flex flexDirection="column" gap={12}>
         {list.map((h) => {
           const discarded = h.status === "discarded";
@@ -177,7 +177,7 @@ export const HypothesesPanel = ({ inc }: { inc: Incident }) => {
                       Leading
                     </Chip>
                   ) : null}
-                  <Text style={{ ...MONO, fontWeight: 700 }}>{h.confidence.toFixed(2)}</Text>
+                  <Text style={{ ...NUM, fontWeight: 700 }}>{h.confidence.toFixed(2)}</Text>
                 </Flex>
               </Flex>
               <ProgressBar value={Math.round(h.confidence * 100)} max={100} density="condensed" color={discarded ? "neutral" : lead ? "primary" : "neutral"} aria-label={`Confidence ${Math.round(h.confidence * 100)}%`} />
@@ -189,7 +189,7 @@ export const HypothesesPanel = ({ inc }: { inc: Incident }) => {
         })}
         {list.length === 0 && <Subtle>No hypothesis yet. The SRE Agent reports within minutes.</Subtle>}
       </Flex>
-    </Panel>
+    </Card>
   );
 };
 
@@ -197,17 +197,7 @@ const PendingAction = ({ a }: { a: Approval }) => {
   const navigate = useNavigate();
   const { busy, act } = useDecision(a);
   return (
-    <div
-      style={{
-        border: `1px solid ${Colors.Border.Warning.Accent}`,
-        background: Colors.Background.Container.Warning.Default,
-        borderRadius: Borders.Radius.Container.Default,
-        padding: 10,
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-      }}
-    >
+    <InnerBox tone="warning">
       <Flex justifyContent="space-between" alignItems="flex-start" gap={8}>
         <Flex alignItems="flex-start" gap={6} style={{ minWidth: 0 }}>
           <span style={{ color: Colors.Text.Warning.Default, marginTop: 2 }}>
@@ -217,12 +207,14 @@ const PendingAction = ({ a }: { a: Approval }) => {
             {ACTION_LABELS[a.request.action]}: {a.request.target}
           </Strong>
         </Flex>
-        <LevelChip level={a.level} />
+        <span style={{ flex: "none" }}>
+          <LevelChip level={a.level} />
+        </span>
       </Flex>
       <Subtle>
         Action Gateway · waits for {a.approverRole} · expires in <Countdown to={a.expiresAt} style={{ color: Colors.Text.Warning.Default, fontWeight: 700 }} />
       </Subtle>
-      <Flex gap={6} flexWrap="wrap">
+      <Flex gap={8} flexWrap="wrap">
         <Button variant="emphasized" color="success" size="condensed" disabled={busy} onClick={() => void act("approved")}>
           <Button.Prefix>
             <CheckmarkIcon />
@@ -239,7 +231,7 @@ const PendingAction = ({ a }: { a: Approval }) => {
           See context
         </Button>
       </Flex>
-    </div>
+    </InnerBox>
   );
 };
 
@@ -250,7 +242,11 @@ const DoneRow = ({ icon, title, sub, level }: { icon: React.ReactNode; title: st
       <Text style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{title}</Text>
       <Subtle>{sub}</Subtle>
     </Flex>
-    {level && <LevelChip level={level} />}
+    {level && (
+      <span style={{ flex: "none" }}>
+        <LevelChip level={level} />
+      </span>
+    )}
   </Flex>
 );
 
@@ -265,7 +261,7 @@ export const ActionsPanel = ({ inc, approvals }: { inc: Incident; approvals: App
   const failed = <XmarkIcon size="small" style={{ color: Colors.Text.Critical.Default }} />;
   const nFailed = done.filter((e) => e.text.startsWith("Failed:")).length + decided.filter((a) => a.status === "approved" && a.execution && !a.execution.ok).length;
   return (
-    <Panel title="Actions" icon={<PlayIcon />} actions={<Subtle>{`${done.length + decided.length - nFailed} done${nFailed ? ` · ${nFailed} failed` : ""} · ${pending.length} pending${fallbacks.length ? ` · ${fallbacks.length} planned` : ""}`}</Subtle>}>
+    <Card title="Actions" icon={<PlayIcon />} meta={<Subtle>{`${done.length + decided.length - nFailed} done${nFailed ? ` · ${nFailed} failed` : ""} · ${pending.length} pending${fallbacks.length ? ` · ${fallbacks.length} planned` : ""}`}</Subtle>}>
       <Flex flexDirection="column" gap={12}>
         {done.map((e) => (
           <DoneRow key={e.id} icon={e.text.startsWith("Failed:") ? failed : ok} title={e.text} sub={`${agentName(e.actor)} · ${clock(e.at)}`} level={e.level} />
@@ -292,6 +288,6 @@ export const ActionsPanel = ({ inc, approvals }: { inc: Incident; approvals: App
         ))}
         {done.length + mine.length === 0 && <Subtle>No action yet. Every action goes through the Action Gateway.</Subtle>}
       </Flex>
-    </Panel>
+    </Card>
   );
 };

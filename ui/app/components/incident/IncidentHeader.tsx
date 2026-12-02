@@ -77,13 +77,13 @@ export const IncidentHeader = ({ inc, pendingDecisions }: { inc: Incident; pendi
   const room = inc.humanWarRoom;
   const accent = inc.severity === "P1" || inc.severity === "P2" ? Colors.Border.Critical.Accent : inc.severity === "P3" ? Colors.Border.Warning.Accent : Colors.Border.Neutral.Default;
   return (
-    <Surface style={{ padding: "14px 18px", display: "flex", flexDirection: "column", gap: 10, borderTop: `3px solid ${accent}`, minWidth: 0 }}>
+    <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, borderTop: `3px solid ${accent}`, minWidth: 0 }}>
       <Flex alignItems="center" gap={12} flexWrap="wrap" style={{ minWidth: 0 }}>
         <SeverityChip severity={inc.severity} />
         <Heading level={3} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           {inc.title}
         </Heading>
-        <Chip size="condensed">
+        <Chip size="condensed" style={{ flex: "none", maxWidth: "none" }}>
           <span style={MONO}>{inc.id}</span>
         </Chip>
         {open ? (
@@ -97,23 +97,25 @@ export const IncidentHeader = ({ inc, pendingDecisions }: { inc: Incident; pendi
             <Text style={MONO}>{duration((new Date(inc.resolvedAt ?? inc.closedAt ?? inc.declaredAt).getTime() - new Date(inc.declaredAt).getTime()) / 1000)}</Text>
           </Flex>
         )}
-        <Flex gap={8} alignItems="center" style={{ marginLeft: "auto" }} flexWrap="wrap">
+        <Flex gap={8} alignItems="center" style={{ marginLeft: "auto", flex: "none" }} flexWrap="wrap">
           {room ? (
-            <Chip color={room.open ? "primary" : "neutral"} variant={room.open ? "emphasized" : undefined} aria-label="Human war room">
+            <Chip color={room.open ? "primary" : "neutral"} variant={room.open ? "emphasized" : undefined} aria-label="Human war room" style={{ flex: "none", maxWidth: "none" }}>
               <Chip.Prefix>
                 <CallIcon />
               </Chip.Prefix>
               Human war room · {PROVIDER[room.provider]} · {room.open ? `${room.joinedRoles.length} ${room.joinedRoles.length === 1 ? "role" : "roles"} joined · no join link` : "closed"}
             </Chip>
           ) : (
-            <Chip color="neutral">No human war room</Chip>
+            <Chip color="neutral" style={{ flex: "none", maxWidth: "none" }}>
+              No human war room
+            </Chip>
           )}
-          <Chip aria-label="ITSM incident">
+          <Chip aria-label="ITSM incident" style={{ flex: "none", maxWidth: "none" }}>
             <span style={MONO}>{inc.itsm.system === "none" ? "No ITSM" : (inc.itsm.incident ?? `${ITSM[inc.itsm.system]} pending`)}</span>
           </Chip>
         </Flex>
       </Flex>
-      <Flex alignItems="center" gap={6} flexWrap="wrap" style={{ rowGap: 6 }}>
+      <Flex alignItems="center" gap={8} flexWrap="wrap">
         {list.map((p, i) => {
           const state = i < current ? "done" : i === current ? "current" : "next";
           return (
