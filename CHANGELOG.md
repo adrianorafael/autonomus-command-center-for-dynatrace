@@ -3,6 +3,15 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.3.4] - 2026-12-02
+
+### Added
+- BPMN 2.0 diagrams of every agent, the multi-agent investigation, the Action Gateway and a major incident end to end,
+  in English, in the in-app Help (*The agents*) and on the project page (*Design*).
+
+### Fixed
+- Mission Control's activity feed shows the autonomy level chip next to the actor instead of below it.
+
 ## [0.3.3] - 2026-12-02
 
 ### Fixed

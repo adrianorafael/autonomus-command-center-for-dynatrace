@@ -136,6 +136,7 @@
     footer a { color: var(--text-dim); }
     footer .fnote { margin-top: 10px; font-size: 0.8rem; max-width: 560px; margin-left: auto; margin-right: auto; }
     .two-col > * { min-width: 0; }
+    a.shot { color: inherit; text-decoration: none; display: block; }
     .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
     .shot { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
     .shot img { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--border); }
@@ -158,13 +159,13 @@
 <nav><div class="wrap">
   <a class="brand" href="#top"><img src="icon.svg" alt="" /> Autonomous Command Center</a>
   <div class="nav-links">
-    <a href="#features">Features</a><a href="#agents">Agents</a><a href="#autonomy">Autonomy</a><a href="#cost">Cost</a><a href="#quickstart">Quick start</a><a href="#troubleshooting">Troubleshooting</a>
+    <a href="#features">Features</a><a href="#agents">Agents</a><a href="#design">Design</a><a href="#autonomy">Autonomy</a><a href="#cost">Cost</a><a href="#quickstart">Quick start</a><a href="#troubleshooting">Troubleshooting</a>
     <a class="nav-gh" href="https://github.com/adrianorafael/autonomus-command-center-for-dynatrace">GitHub ↗</a>
   </div>
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap hero-inner">
-  <span class="eyebrow">Dynatrace App · v0.3.3 · study version</span>
+  <span class="eyebrow">Dynatrace App · v0.3.4 · study version</span>
   <h1><span class="grad">Autonomous</span> Command Center for Dynatrace</h1>
   <p class="subtitle">An autonomous NOC inside Dynatrace. Agents built on Workflows and Dynatrace Intelligence run the incidents. People watch, approve what only a person should approve, and join the war room when it is needed.</p>
   <div class="cta">
@@ -218,6 +219,23 @@
     <tr><td>ACC · Post-mortem Agent</td><td>Hourly</td><td><code>prompt-generative-ai</code> drafts the narrative</td></tr>
     <tr><td>ACC · Coverage Agent</td><td>Daily</td><td><code>prompt-generative-ai</code> prioritizes the gaps</td></tr>
   </table></div>
+</div></section>
+
+<section id="design"><div class="wrap">
+  <div class="sec-head"><span class="kicker">Process design</span><h2>Every agent, in BPMN 2.0</h2>
+  <p>The target design of each agent. Systems such as ServiceNow, Teams, DevCycle and pipelines are integration points; in 0.x the executor is simulated and the timeline values are illustrative. The same diagrams ship in the app's Help.</p></div>
+  <div class="shots">
+    <a class="shot" href="assets/diagrams/e2e.svg" target="_blank" rel="noopener"><img src="assets/diagrams/e2e.svg" alt="BPMN diagram: Major incident, end to end" loading="lazy" style="background:#fff" /><div><b>Major incident, end to end.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/ic.svg" target="_blank" rel="noopener"><img src="assets/diagrams/ic.svg" alt="BPMN diagram: Incident Commander Agent" loading="lazy" style="background:#fff" /><div><b>Incident Commander Agent.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/inv.svg" target="_blank" rel="noopener"><img src="assets/diagrams/inv.svg" alt="BPMN diagram: Multi-agent investigation" loading="lazy" style="background:#fff" /><div><b>Multi-agent investigation.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/rem.svg" target="_blank" rel="noopener"><img src="assets/diagrams/rem.svg" alt="BPMN diagram: Action Gateway (remediation)" loading="lazy" style="background:#fff" /><div><b>Action Gateway (remediation).</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/slo.svg" target="_blank" rel="noopener"><img src="assets/diagrams/slo.svg" alt="BPMN diagram: SLO Agent" loading="lazy" style="background:#fff" /><div><b>SLO Agent.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/gov-inc.svg" target="_blank" rel="noopener"><img src="assets/diagrams/gov-inc.svg" alt="BPMN diagram: Governance · incident and problem" loading="lazy" style="background:#fff" /><div><b>Governance · incident and problem.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/gov-chg.svg" target="_blank" rel="noopener"><img src="assets/diagrams/gov-chg.svg" alt="BPMN diagram: Governance · change" loading="lazy" style="background:#fff" /><div><b>Governance · change.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/pm.svg" target="_blank" rel="noopener"><img src="assets/diagrams/pm.svg" alt="BPMN diagram: Post-mortem Agent" loading="lazy" style="background:#fff" /><div><b>Post-mortem Agent.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/cov.svg" target="_blank" rel="noopener"><img src="assets/diagrams/cov.svg" alt="BPMN diagram: Coverage Agent" loading="lazy" style="background:#fff" /><div><b>Coverage Agent.</b> Open full size.</div></a>
+    <a class="shot" href="assets/diagrams/legend.svg" target="_blank" rel="noopener"><img src="assets/diagrams/legend.svg" alt="BPMN diagram: Legend" loading="lazy" style="background:#fff" /><div><b>Legend.</b> Open full size.</div></a>
+  </div>
 </div></section>
 
 <section id="autonomy"><div class="wrap">

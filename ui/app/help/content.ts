@@ -21,8 +21,49 @@ export const HELP_SECTIONS: { id: string; title: string; markdown: string; diagr
   {
     "id": "agents",
     "title": "The agents",
-    "markdown": "# The agents\n\n| Agent (workflow) | Trigger | Dynatrace Intelligence | Ceiling |\n| --- | --- | --- | --- |\n| **ACC · Incident Commander Agent** | Davis problem opened (duplicates excluded) | `run-agent` SRE Agent for major incidents, `prompt-generative-ai` to pick the remediation and write the stakeholder update | L3 |\n| SRE Agent (Dynatrace) | Called by the Incident Commander | `run-agent` with `dt-system-incident-agent` | L1 |\n| **ACC · SLO Agent** | Every 30 minutes | `prompt-generative-ai` explains at-risk SLOs | L2 (freeze needs the owner) |\n| **ACC · Governance Agent** | Every 5 minutes | `prompt-generative-ai` writes ITSM work notes | L3 |\n| **ACC · Post-mortem Agent** | Hourly, for resolved incidents | `prompt-generative-ai` drafts the narrative | L1 |\n| **ACC · Coverage Agent** | Daily | `prompt-generative-ai` prioritizes the gaps | L1 |\n\nThe Remediation Agent is a step of the Incident Commander: Dynatrace Intelligence maps the SRE Agent's verdict to\none action of the catalog, and the Action Gateway applies the policy.\n\n**How an incident flows.** A Davis problem triggers the Incident Commander, which opens the ACC incident and decides\nseverity and lens. For a major incident (P1/P2, or ≥ 500 affected users) it waits for Davis root cause analysis and\ncalls the SRE Agent. The verdict and recommendations land in the agents' war room; the remediation goes through the\ngateway (in production, usually an approval request); the Governance Agent records the ITSM incident; when the\nproblem is resolved the Post-mortem Agent drafts the review, and corrective actions become ITSM problem tasks.\n\nThe diagrams below come from the design blueprint. Lanes: Dynatrace Intelligence, the ACC agent, the person, ITSM,\nDevOps and collaboration tools. Amber tasks are approval points.",
-    "diagrams": []
+    "markdown": "# The agents\n\n| Agent (workflow) | Trigger | Dynatrace Intelligence | Ceiling |\n| --- | --- | --- | --- |\n| **ACC · Incident Commander Agent** | Davis problem opened (duplicates excluded) | `run-agent` SRE Agent for major incidents, `prompt-generative-ai` to pick the remediation and write the stakeholder update | L3 |\n| SRE Agent (Dynatrace) | Called by the Incident Commander | `run-agent` with `dt-system-incident-agent` | L1 |\n| **ACC · SLO Agent** | Every 30 minutes | `prompt-generative-ai` explains at-risk SLOs | L2 (freeze needs the owner) |\n| **ACC · Governance Agent** | Every 5 minutes | `prompt-generative-ai` writes ITSM work notes | L3 |\n| **ACC · Post-mortem Agent** | Hourly, for resolved incidents | `prompt-generative-ai` drafts the narrative | L1 |\n| **ACC · Coverage Agent** | Daily | `prompt-generative-ai` prioritizes the gaps | L1 |\n\nThe Remediation Agent is a step of the Incident Commander: Dynatrace Intelligence maps the SRE Agent's verdict to\none action of the catalog, and the Action Gateway applies the policy.\n\n**How an incident flows.** A Davis problem triggers the Incident Commander, which opens the ACC incident and decides\nseverity and lens. For a major incident (P1/P2, or ≥ 500 affected users) it waits for Davis root cause analysis and\ncalls the SRE Agent. The verdict and recommendations land in the agents' war room; the remediation goes through the\ngateway (in production, usually an approval request); the Governance Agent records the ITSM incident; when the\nproblem is resolved the Post-mortem Agent drafts the review, and corrective actions become ITSM problem tasks.\n\nThe diagrams below come from the design blueprint. Lanes: Dynatrace Intelligence, the ACC agent, the person, ITSM,\nDevOps and collaboration tools. Amber tasks are approval points.\n\n## Process design (BPMN 2.0)\n\nThe diagrams below are the **target design** of each agent. The systems they name (ServiceNow, Teams, DevCycle,\nBluebox, CI/CD pipelines, Settings API) are integration points. In 0.x the policy, approvals, journal and audit are\nreal, the executor is simulated, and ITSM numbers and times in the end-to-end timeline are illustrative. Lanes\nmarked *Dynatrace Intelligence* are steps run by Dynatrace's own AI; the yellow **APPROVAL · L2** tasks are where a\nperson decides.",
+    "diagrams": [
+      {
+        "src": "/ui/assets/help/ic.svg",
+        "title": "Incident Commander Agent · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/slo.svg",
+        "title": "SLO Agent · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/gov-inc.svg",
+        "title": "Governance Agent (incident and problem) · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/gov-chg.svg",
+        "title": "Governance Agent (change) · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/pm.svg",
+        "title": "Post-mortem Agent · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/cov.svg",
+        "title": "Coverage Agent · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/inv.svg",
+        "title": "Multi-agent investigation · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/rem.svg",
+        "title": "Remediation through the Action Gateway · BPMN"
+      },
+      {
+        "src": "/ui/assets/help/e2e.svg",
+        "title": "Major incident end to end"
+      },
+      {
+        "src": "/ui/assets/help/legend.svg",
+        "title": "Legend"
+      }
+    ]
   },
   {
     "id": "setup",

@@ -22,3 +22,11 @@ problem is resolved the Post-mortem Agent drafts the review, and corrective acti
 
 The diagrams below come from the design blueprint. Lanes: Dynatrace Intelligence, the ACC agent, the person, ITSM,
 DevOps and collaboration tools. Amber tasks are approval points.
+
+## Process design (BPMN 2.0)
+
+The diagrams below are the **target design** of each agent. The systems they name (ServiceNow, Teams, DevCycle,
+Bluebox, CI/CD pipelines, Settings API) are integration points. In 0.x the policy, approvals, journal and audit are
+real, the executor is simulated, and ITSM numbers and times in the end-to-end timeline are illustrative. Lanes
+marked *Dynatrace Intelligence* are steps run by Dynatrace's own AI; the yellow **APPROVAL · L2** tasks are where a
+person decides.
