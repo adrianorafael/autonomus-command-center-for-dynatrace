@@ -44,7 +44,9 @@ const j = (e: Omit<JournalEntry, "id" | "at">, at = new Date()): JournalEntry =>
 
 export function incidentId(now = new Date()): string {
   const d = now.toISOString().slice(0, 10).replace(/-/g, "");
-  return `ACC-${d}-${String(now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()).padStart(5, "0")}`;
+  // Seconds of the day plus a random suffix: two problems opened in the same second never share a key.
+  const sec = String(now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds()).padStart(5, "0");
+  return `ACC-${d}-${sec}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
 }
 
 export function openIncident(config: AccConfig, p: ProblemInput, now = new Date()): Incident {

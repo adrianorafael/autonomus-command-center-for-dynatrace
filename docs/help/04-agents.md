@@ -18,7 +18,7 @@ one action of the catalog, and the Action Gateway applies the policy.
 severity and lens. For a major incident (P1/P2, or ≥ 500 affected users) it waits for Davis root cause analysis and
 calls the SRE Agent. The verdict and recommendations land in the agents' war room; the remediation goes through the
 gateway (in production, usually an approval request); the Governance Agent records the ITSM incident; when the
-problem is resolved the Post-mortem Agent drafts the review, and corrective actions become ITSM problem tasks.
+problem is resolved the Post-mortem Agent drafts the review, and lists the corrective actions in the draft (turning them into ITSM problem tasks is planned).
 
 The diagrams below come from the design blueprint. Lanes: Dynatrace Intelligence, the ACC agent, the person, ITSM,
 DevOps and collaboration tools. Amber tasks are approval points.

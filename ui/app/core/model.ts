@@ -161,6 +161,8 @@ export interface Approval {
   decidedAt?: string;
   decidedBy?: string; // display name or role, never an e-mail
   comment?: string;
+  /** Written with the decision and read back, so only one of two concurrent decisions executes. */
+  claim?: string;
   execution?: ExecutionResult;
   demo?: boolean;
 }

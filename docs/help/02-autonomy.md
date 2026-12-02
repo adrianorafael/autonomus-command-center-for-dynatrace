@@ -14,8 +14,9 @@ system changes (feature flag off, rollback, restart, scale, deployment freeze, I
 The gateway also applies three safety rules:
 
 1. **Global pause** (Settings): every action becomes a recommendation (L1).
-2. **Minimum confidence** (default 80%): an L3 action proposed with lower confidence needs approval.
-3. **Closed catalog**: an action outside the catalog is only recorded as a recommendation.
+2. **Minimum confidence** (default 80%): an L3 action proposed with lower, missing or malformed confidence needs approval.
+3. **Environment from the incident**: the caller cannot pick a laxer environment; approving re-checks the pause and the policy, and only one of two simultaneous approvals executes.
+4. **Closed catalog**: an action outside the catalog is only recorded as a recommendation.
 
 Colours follow the same meaning everywhere: **amber** means a person decides (L2), **violet** marks agent output
 from Dynatrace Intelligence, **green** means executed or covered.

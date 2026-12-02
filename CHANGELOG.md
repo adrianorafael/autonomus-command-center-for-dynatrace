@@ -3,6 +3,28 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.3.5] - 2026-12-02
+
+### Fixed (hostile review)
+- An approval executes once: the decision is saved and read back before the executor runs, and an executor error is
+  recorded instead of leaving the approval pending.
+- Approving re-checks the pause and the current policy; an approval decided after its deadline releases the SLO freeze
+  proposal and is journaled.
+- The environment that sets the autonomy level comes from the incident, not from the caller.
+- A missing or malformed confidence counts as low, so an L3 action then needs approval; `80%` is accepted as 0.8.
+- Incident ids get a random suffix, so two problems opened in the same second no longer overwrite each other.
+- Pending approvals are de-duplicated per action, target and environment, and the other incident's journal says so.
+- Incidents stay under a size budget (text, hypotheses and journal trimmed) to respect the App State limit.
+- The SLO Agent marks a freeze as proposed only when an approval was really requested, and keeps a freeze decided
+  while it was evaluating. A repeated recommendation is written once per incident (a pause no longer floods journals).
+
+### Changed
+- Docs match the code: AI cost per agent, Governance and Post-mortem triggers in the agent catalog, post-mortem
+  corrective actions (ITSM problem tasks are planned), app-function operations, package version.
+
+### Known limitation
+- App State has no compare-and-set: concurrent workflow runs writing the same incident can still lose a journal entry.
+
 ## [0.3.4] - 2026-12-02
 
 ### Added

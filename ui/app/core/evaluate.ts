@@ -46,7 +46,7 @@ export async function evaluateSlos(store: AccStore) {
   }
   const atRisk = out.filter(shouldProposeFreeze);
   for (const s of atRisk) {
-    await requestAction(store, {
+    const r = await requestAction(store, {
       action: "freeze-deployments",
       environment: "production",
       target: s.name,
@@ -54,7 +54,15 @@ export async function evaluateSlos(store: AccStore) {
       requestedBy: "slo-agent",
       confidence: 0.85,
     });
-    s.freeze = "proposed";
+    // Only a real approval request marks the SLO; a pause or an L1 rule leaves it free to propose again.
+    if (r.outcome === "approval-requested") s.freeze = "proposed";
+  }
+  // A freeze decided while this run was evaluating wins over this run's stale view.
+  const latest = await store.getSloSnapshot();
+  for (const s of out) {
+    const was = prev?.slos.find((p) => p.id === s.id)?.freeze;
+    const nowF = latest?.slos.find((p) => p.id === s.id)?.freeze;
+    if (nowF && nowF !== was) s.freeze = nowF;
   }
   await store.saveSloSnapshot({ evaluatedAt: new Date().toISOString(), slos: out, source: "slo-api" });
   return {
@@ -89,6 +97,7 @@ export async function syncGovernance(store: AccStore) {
       target: `${config.itsm} incident for ${inc.id}`,
       reason: "Every ACC incident has an official ITSM record.",
       requestedBy: "governance-agent",
+      confidence: 1, // a deterministic bookkeeping step, not a guess
     });
     if (outcome.outcome === "executed") {
       const fresh = await store.getIncident(inc.id);

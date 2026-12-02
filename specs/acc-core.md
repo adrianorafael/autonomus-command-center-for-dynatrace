@@ -44,7 +44,7 @@ Schedules ──► ACC · SLO Agent (30 min) · Governance Agent (5 min) · Pos
               each: [evaluate] step ─► prompt-generative-ai ─► [record]
 
 UI (Strato) ── reads App State · useDql for live problems · SLO API via the agent · workflows list
-            ── writes through app functions: gateway (request / decide), scenario (load / clear demo)
+            ── writes through app functions: gateway (request / decide / expire), scenario (load / clear / export)
 ```
 
 `[record]`, `[request-action]`, `[evaluate]` are the app's custom workflow actions
@@ -149,7 +149,7 @@ over the SLO's own window. Budget left = (value − target) ÷ (100 − target).
 | Lift a freeze | L3 | L3 | L3 | — |
 | Create business event rule | L1 | L2 | L3 | Observability lead |
 
-Gateway rules: global pause → everything becomes L1; confidence below the minimum (default 80%) turns L3 into L2;
+Gateway rules: global pause → everything becomes L1; confidence below the minimum (default 80%), missing or malformed turns L3 into L2; the environment comes from the incident, not the caller; approving re-checks pause and policy;
 an action id outside the catalog is recorded as L1; no target → blocked. Approvals expire (default 60 min) and
 nothing runs on expiry.
 
@@ -201,7 +201,7 @@ says so in a banner.
 | --- | --- |
 | Recurring Grail queries | Q1 + Q2 on Mission Control only, every 2 min while the tab is visible (~16.8 MB per refresh on the trial tenant) |
 | App State reads | every 15 s while visible (no DPS) |
-| Agents | Coverage Q3+Q4 daily (~3.9 MB); SLO API evaluation every 30 min |
+| Agents | Coverage Q3+Q4 daily (~3.9 MB); SLO API evaluation every 30 min; Governance Q5 every 5 min while real incidents are open (~3 MB) |
 | AI | one `run-agent` per **major** incident; `prompt-generative-ai`: 2 per major incident, 1 per SLO run, 1 per post-mortem, 1 per coverage run, 1 per governance run that created records |
 
 ## Security

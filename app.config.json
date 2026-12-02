@@ -3,7 +3,7 @@
   "environmentUrl": "https://YOUR-ENVIRONMENT.apps.dynatrace.com/",
   "app": {
     "name": "Autonomous Command Center",
-    "version": "0.3.4",
+    "version": "0.3.5",
     "description": "Autonomous NOC where Dynatrace agents run incidents and people approve",
     "id": "my.autonomous.command.center",
     "icon": "ui/assets/icons/acc-icon.svg",

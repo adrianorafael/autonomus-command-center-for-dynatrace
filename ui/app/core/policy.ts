@@ -104,7 +104,7 @@ export interface GatewayDecision {
  *  - unknown target → blocked.
  */
 export function decide(config: AccConfig, req: ActionRequest): GatewayDecision {
-  if (!(req.action in ACTION_LABELS)) {
+  if (!Object.prototype.hasOwnProperty.call(ACTION_LABELS, req.action)) {
     return { level: "L1", effective: "record", why: `“${String(req.action)}” is not in the action catalog, so it is recorded as a recommendation.` };
   }
   if (!req.target || req.target.trim() === "") {
@@ -117,7 +117,9 @@ export function decide(config: AccConfig, req: ActionRequest): GatewayDecision {
   if (configured === "L0" || configured === "L1") {
     return { level: configured, effective: "record", why: `Policy sets ${configured} for ${req.action} in ${req.environment}.` };
   }
-  const lowConfidence = typeof req.confidence === "number" && req.confidence < config.minConfidenceToAct;
+  // A confidence that is missing or not a number in [0, 1] is treated as low: only a sure agent may act alone.
+  const c = req.confidence;
+  const lowConfidence = typeof c !== "number" || !Number.isFinite(c) || c < 0 || c > 1 || c < config.minConfidenceToAct;
   if (configured === "L3" && !lowConfidence) {
     return { level: "L3", effective: "execute", why: `Policy sets L3 for ${req.action} in ${req.environment}.` };
   }
@@ -126,7 +128,7 @@ export function decide(config: AccConfig, req: ActionRequest): GatewayDecision {
     effective: "approve",
     why:
       configured === "L3"
-        ? `Confidence ${Math.round((req.confidence ?? 0) * 100)}% is below the ${Math.round(config.minConfidenceToAct * 100)}% minimum, so a person approves.`
+        ? `Confidence ${Math.round((Number.isFinite(c) ? (c as number) : 0) * 100)}% is below the ${Math.round(config.minConfidenceToAct * 100)}% minimum, so a person approves.`
         : `Policy sets L2 for ${req.action} in ${req.environment}.`,
   };
 }

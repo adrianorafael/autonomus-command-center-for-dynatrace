@@ -45,6 +45,9 @@ export class MemoryKV implements KV {
 }
 
 export const JOURNAL_CAP = 150;
+export const TEXT_CAP = 1500;
+export const HYPOTHESES_CAP = 20;
+export const INCIDENT_BYTES = 48_000;
 
 const parse = <T>(raw: string | undefined): T | undefined => {
   if (raw === undefined) return undefined;
@@ -79,8 +82,16 @@ export class AccStore {
     return (await this.listIncidents()).find((i) => i.problemId === problemId);
   }
   async saveIncident(i: Incident): Promise<void> {
-    const journal = i.journal.length > JOURNAL_CAP ? i.journal.slice(-JOURNAL_CAP) : i.journal;
-    await this.kv.set(`incident:${i.id}`, JSON.stringify({ ...i, journal }));
+    // App State holds 400 KB per app: cap entries, the size of each text, and the incident as a whole.
+    const cut = (t: string) => (t.length > TEXT_CAP ? `${t.slice(0, TEXT_CAP - 1)}…` : t);
+    let journal = (i.journal.length > JOURNAL_CAP ? i.journal.slice(-JOURNAL_CAP) : i.journal).map((e) => ({ ...e, text: cut(e.text) }));
+    const hypotheses = i.hypotheses.slice(-HYPOTHESES_CAP).map((h) => ({ ...h, text: cut(h.text) }));
+    let body = JSON.stringify({ ...i, journal, hypotheses });
+    while (body.length > INCIDENT_BYTES && journal.length > 10) {
+      journal = journal.slice(Math.ceil(journal.length / 10));
+      body = JSON.stringify({ ...i, journal, hypotheses });
+    }
+    await this.kv.set(`incident:${i.id}`, body);
   }
   async appendJournal(incidentId: string, entries: JournalEntry[]): Promise<Incident | undefined> {
     const inc = await this.getIncident(incidentId);

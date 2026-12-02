@@ -41,6 +41,10 @@ export async function requestAction(
   now = new Date(),
 ): Promise<GatewayOutcome> {
   const config = await store.getConfig();
+  // The environment decides the autonomy level, so it is taken from the incident, never from the caller.
+  const ENVS = ["production", "staging", "development"];
+  const inc = req.incidentId ? await store.getIncident(req.incidentId) : undefined;
+  req = { ...req, environment: (inc?.environment ?? (ENVS.includes(req.environment) ? req.environment : "production")) };
   const d = decide(config, req);
   const label = ACTION_LABELS[req.action] ?? req.action;
   const journal = (e: JournalEntry) => (req.incidentId ? store.appendJournal(req.incidentId, [e]) : Promise.resolve(undefined));
@@ -51,6 +55,10 @@ export async function requestAction(
   }
 
   if (d.effective === "record") {
+    // The same recommendation is written once per incident (a pause would otherwise flood the journal).
+    const text = `Recommends: ${label} on ${req.target}.`;
+    const already = inc?.journal.some((x) => x.text.startsWith(text));
+    if (already) return { outcome: "recorded", level: d.level as "L0" | "L1", entry: inc!.journal.find((x) => x.text.startsWith(text))! };
     const e = entry(
       { kind: "agent", actor: String(req.requestedBy), level: d.level, text: `Recommends: ${label} on ${req.target}. ${req.reason}` },
       now,
@@ -61,8 +69,15 @@ export async function requestAction(
 
   if (d.effective === "approve") {
     // One open request per action and target: concurrent agent runs must not ask the approver twice.
-    const open = (await store.listApprovals()).find((x) => x.status === "pending" && x.request.action === req.action && x.request.target === req.target);
-    if (open) return { outcome: "approval-requested", level: "L2", approval: open };
+    const open = (await store.listApprovals()).find(
+      (x) => x.status === "pending" && x.request.action === req.action && x.request.target === req.target && x.request.environment === req.environment,
+    );
+    if (open) {
+      if (req.incidentId && open.incidentId !== req.incidentId) {
+        await journal(entry({ kind: "approval", actor: "action-gateway", level: "L2", ref: open.id, text: `Same request already waiting for approval (${open.id}): ${label} on ${req.target}.` }, now));
+      }
+      return { outcome: "approval-requested", level: "L2", approval: open };
+    }
     const r = ruleFor(config, req.action);
     const approval: Approval = {
       id: newId("APR", now),
@@ -114,17 +129,30 @@ export async function decideApproval(
   const a = await store.getApproval(approvalId);
   if (!a) throw new Error(`Approval ${approvalId} not found`);
   if (a.status !== "pending") throw new Error(`Approval ${approvalId} is already ${a.status}`);
+  const label = ACTION_LABELS[a.request.action] ?? a.request.action;
+  const log = (e: JournalEntry) => (a.incidentId ? store.appendJournal(a.incidentId, [e]) : Promise.resolve(undefined));
   if (new Date(a.expiresAt).getTime() < now.getTime()) {
     a.status = "expired";
     await store.saveApproval(a);
+    await releaseProposal(store, a.request);
+    await log(entry({ kind: "approval", actor: "action-gateway", ref: a.id, text: `Expired without a decision: ${label} on ${a.request.target}. Nothing was executed.` }, now));
     throw new Error(`Approval ${approvalId} expired at ${a.expiresAt}`);
   }
+  // Approving re-checks the policy as it is now: a pause, or a rule lowered to L0/L1, stops the execution.
+  if (decision === "approved") {
+    const now2 = decide(await store.getConfig(), a.request);
+    if (now2.effective === "record" || now2.effective === "block") throw new Error(`Cannot approve ${approvalId}: ${now2.why}`);
+  }
+  // Claim the approval before anything runs, then re-read: of two concurrent decisions only one executes.
+  const claim = `${decidedBy}@${now.toISOString()}#${Math.random().toString(36).slice(2, 8)}`;
   a.status = decision;
   a.decidedAt = now.toISOString();
   a.decidedBy = decidedBy;
   a.comment = comment || undefined;
-  const label = ACTION_LABELS[a.request.action] ?? a.request.action;
-  const log = (e: JournalEntry) => (a.incidentId ? store.appendJournal(a.incidentId, [e]) : Promise.resolve(undefined));
+  a.claim = claim;
+  await store.saveApproval(a);
+  const won = await store.getApproval(approvalId);
+  if (!won || won.claim !== claim) throw new Error(`Approval ${approvalId} was decided by someone else at the same time`);
   await log(
     entry(
       {
@@ -137,7 +165,11 @@ export async function decideApproval(
     ),
   );
   if (decision === "approved") {
-    a.execution = await execute(a.request);
+    try {
+      a.execution = await execute(a.request);
+    } catch (e) {
+      a.execution = { executor: "simulated", ok: false, message: e instanceof Error ? e.message : String(e), at: new Date().toISOString(), verification: "failed" };
+    }
     await log(
       entry({
         kind: "action",

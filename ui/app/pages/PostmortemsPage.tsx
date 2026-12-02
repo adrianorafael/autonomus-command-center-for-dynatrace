@@ -33,7 +33,7 @@ export const PostmortemsPage = () => {
   return (
     <PageLayout.Content>
       <Flex flexDirection="column" padding={24} gap={16}>
-        <PageTitle title="Post-mortems" subtitle="Drafted by the Post-mortem Agent when an incident is resolved. People review and publish; corrective actions become ITSM problem tasks." />
+        <PageTitle title="Post-mortems" subtitle="Drafted by the Post-mortem Agent when an incident is resolved. People review and publish; corrective actions are listed in each draft." />
         <DataTable data={postmortems} columns={columns} rowId={(r) => r.id} loading={loading} fullWidth sortable interactiveRows onActiveRowChange={(rid: string | null) => rid && navigate(`/postmortems/${rid}`)}>
           <DataTable.EmptyState>No post-mortem yet. One is drafted after each resolved incident.</DataTable.EmptyState>
         </DataTable>

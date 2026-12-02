@@ -165,7 +165,7 @@
 </div></nav>
 
 <header class="hero" id="top"><div class="wrap hero-inner">
-  <span class="eyebrow">Dynatrace App · v0.3.4 · study version</span>
+  <span class="eyebrow">Dynatrace App · v0.3.5 · study version</span>
   <h1><span class="grad">Autonomous</span> Command Center for Dynatrace</h1>
   <p class="subtitle">An autonomous NOC inside Dynatrace. Agents built on Workflows and Dynatrace Intelligence run the incidents. People watch, approve what only a person should approve, and join the war room when it is needed.</p>
   <div class="cta">
@@ -267,7 +267,7 @@
     <tr><td><b>Mission Control auto-refresh (2 min)</b></td><td><span class="tag red">Dominant</span> 2 queries per refresh, per open tab</td><td>Only while the screen is visible · ~16.8 MB per refresh on the trial tenant</td></tr>
     <tr><td>Concurrent viewers</td><td>Multiplies linearly</td><td>Each tab polls independently</td></tr>
     <tr><td>Major incidents</td><td>1 <code>run-agent</code> + 2 <code>prompt-generative-ai</code></td><td>AI Units</td></tr>
-    <tr><td>Agent schedules</td><td>SLO 30 min · Governance 5 min · Post-mortem hourly · Coverage daily</td><td>AI only when there is something to explain</td></tr>
+    <tr><td>Agent schedules</td><td>SLO 30 min · Governance 5 min · Post-mortem hourly · Coverage daily</td><td>SLO and Coverage call AI on every run; Governance and Post-mortem only when there is work</td></tr>
   </table></div>
   <div class="two-col" style="margin-top:20px">
     <div class="table-wrap"><table>

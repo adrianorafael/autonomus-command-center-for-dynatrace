@@ -17,7 +17,7 @@ Dynatrace Intelligence and the Strato design system, following [developer.dynatr
 > Deciding to download and install it in your environment is **at the user's own risk**. You are equally free to
 > improve and expand its features.
 
-**Version 0.3.4 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
+**Version 0.3.5 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
 audit are real, the final effect on the target system is not. ITSM records are placeholders until a connection is
 configured.
 
@@ -203,7 +203,7 @@ the systems they name are integration points, and in 0.x the executor is simulat
 | **Timeframe** | Q1 reads 2 h, Q2 reads 6 h of problems | Fixed |
 | **Concurrent users / tabs** | Multiplies linearly | Each tab polls independently |
 | **Major incidents** | One `run-agent` + two `prompt-generative-ai` each | AI Units |
-| **Agent schedules** | SLO every 30 min, Governance every 5 min, Post-mortem hourly, Coverage daily | AI Units only when there is something to explain; Governance runs one problem-status DQL (~3 MB) while real incidents are open |
+| **Agent schedules** | SLO every 30 min, Governance every 5 min, Post-mortem hourly, Coverage daily | SLO and Coverage call `prompt-generative-ai` on every run, Governance only when it created records, Post-mortem only when a resolved incident needs a draft; Governance runs one problem-status DQL (~3 MB) while real incidents are open |
 
 ```
 GB/month ≈ GB_per_refresh × refreshes_per_hour × hours_per_day × days × concurrent_viewers
@@ -251,7 +251,7 @@ docs/                      project page (GitHub Pages) and help sources
 | `node scripts/install-agents.mjs` | Install or update the agent workflows |
 | `node scripts/gen-help.mjs` | Regenerate the in-app help from `docs/help` |
 | `node scripts/preview-server.mjs` | Offline preview of `dist/ui` with demonstration data |
-| `node scripts/screenshot.mjs <dir>` | Screenshots of every screen (offline preview) |
+| `node scripts/screenshot.mjs <dir>` | Screenshots of every screen (offline preview; needs `playwright`: `npm i -D playwright`) |
 | `bash scripts/scan-secrets.sh` | Secret and tenant-data scan before a commit |
 
 ## Troubleshooting

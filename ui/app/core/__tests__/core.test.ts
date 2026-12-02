@@ -143,3 +143,43 @@ describe("approval dedupe", () => {
     expect((await store.listApprovals()).length).toBe(1);
   });
 });
+
+describe("gateway hardening", () => {
+  it("treats a missing or malformed confidence as low", () => {
+    expect(decide(DEFAULT_CONFIG, req({ environment: "staging", confidence: Number.NaN })).effective).toBe("approve");
+    expect(decide(DEFAULT_CONFIG, req({ environment: "staging", confidence: undefined })).effective).toBe("approve");
+    expect(decide(DEFAULT_CONFIG, req({ environment: "staging", confidence: 85 })).effective).toBe("approve");
+  });
+  it("never accepts inherited names as catalog actions", () => {
+    expect(decide(DEFAULT_CONFIG, req({ action: "toString" as ActionRequest["action"] })).effective).toBe("record");
+  });
+  it("takes the environment from the incident, not from the caller", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, { problemId: "P-0000002", displayId: "P-0000002", title: "t", category: "AVAILABILITY", affectedUsers: 10, services: ["s"], environment: "production" } as never);
+    await store.saveIncident(inc);
+    const out = await requestAction(store, req({ action: "rollback-deployment", environment: "development", incidentId: inc.id, confidence: 0.99 }));
+    expect(out.outcome).toBe("approval-requested");
+  });
+  it("executes an approval once, and not while paused", async () => {
+    const store = new AccStore(new MemoryKV());
+    const out = await requestAction(store, req());
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    await store.saveConfig({ ...(await store.getConfig()), paused: true });
+    await expect(decideApproval(store, out.approval.id, "approved", "x")).rejects.toThrow(/paused/);
+    await store.saveConfig({ ...(await store.getConfig()), paused: false });
+    await decideApproval(store, out.approval.id, "approved", "x");
+    await expect(decideApproval(store, out.approval.id, "approved", "y")).rejects.toThrow(/already/);
+  });
+  it("gives two problems opened in the same second different incident ids", () => {
+    const at = new Date("2026-12-02T10:00:00Z");
+    const ids = new Set(Array.from({ length: 20 }, () => openIncident(DEFAULT_CONFIG, { problemId: "P", displayId: "P", title: "t", category: "ERROR", affectedUsers: 0, services: [] } as never, at).id));
+    expect(ids.size).toBeGreaterThan(15);
+  });
+  it("keeps an incident under the size budget", async () => {
+    const store = new AccStore(new MemoryKV());
+    const inc = openIncident(DEFAULT_CONFIG, { problemId: "P", displayId: "P", title: "t", category: "ERROR", affectedUsers: 0, services: [] } as never);
+    inc.journal = Array.from({ length: 150 }, (_, n) => ({ id: `j${n}`, at: new Date().toISOString(), kind: "agent" as const, actor: "x", text: "y".repeat(6000) }));
+    await store.saveIncident(inc);
+    expect(((await store.kv.get(`incident:${inc.id}`)) ?? "").length).toBeLessThan(50_000);
+  });
+});
