@@ -106,7 +106,7 @@ const Pill = ({ tone, children }: { tone: Tone; children: React.ReactNode }) => 
 
 const Metric = ({ label, value, tone }: { label: string; value: React.ReactNode; tone?: Tone }) => (
   <Flex justifyContent="space-between" gap={8}>
-    <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
+    <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, whiteSpace: "nowrap" }}>
       {label}
     </Text>
     <Text textStyle="small" style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", color: tone ? toneColor(tone) : undefined }}>
@@ -139,29 +139,30 @@ const LensCard = ({
   const worst = [...incidents].sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity])[0];
   return (
     <Card>
-      <CardTitle
-        icon={LENS_META[lens].icon}
-        right={
-          worst ? (
-            <Pill tone={worst.severity === "P1" || worst.severity === "P2" ? "critical" : "warning"}>
-              {worst.severity} {STATUS_LABEL[worst.status].toLowerCase()}
-            </Pill>
-          ) : (
-            <Pill tone="success">
-              <CheckmarkIcon size="small" /> No open incident
-            </Pill>
-          )
-        }
-      >
-        {lens} <span style={{ fontWeight: 400, color: Colors.Text.Neutral.Subdued }}>· {LENS_META[lens].sub}</span>
-      </CardTitle>
+      <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
+        <Flex gap={8} alignItems="center" style={{ whiteSpace: "nowrap" }}>
+          {LENS_META[lens].icon}
+          <Text>
+            <Strong>{lens}</Strong> <span style={{ color: Colors.Text.Neutral.Subdued }}>· {LENS_META[lens].sub}</span>
+          </Text>
+        </Flex>
+        {worst ? (
+          <Pill tone={worst.severity === "P1" || worst.severity === "P2" ? "critical" : "warning"}>
+            {worst.severity} {STATUS_LABEL[worst.status].toLowerCase()}
+          </Pill>
+        ) : (
+          <Pill tone="success">
+            <CheckmarkIcon size="small" /> No open incident
+          </Pill>
+        )}
+      </Flex>
       <Flex gap={16} alignItems="center">
-        <Ring value={loading ? undefined : resolved} label="resolved, 24 h" tone={tone} />
+        <Ring value={loading ? undefined : resolved} label="resolved" tone={tone} size={100} />
         <Flex flexDirection="column" gap={8} style={{ flex: 1, minWidth: 0 }}>
           <Metric label="Open problems" value={loading ? "…" : problems.open} tone={problems.open ? "warning" : undefined} />
           <Metric label="Problems, 24 h" value={loading ? "…" : problems.total} />
           <Metric label="Incidents open" value={incidents.length} tone={incidents.length ? "critical" : undefined} />
-          <Metric label="Waiting for a person" value={waiting} tone={waiting ? "warning" : undefined} />
+          <Metric label="Approvals waiting" value={waiting} tone={waiting ? "warning" : undefined} />
         </Flex>
       </Flex>
     </Card>
@@ -273,7 +274,7 @@ export const MissionControl = () => {
           </Flex>
         </Card>
 
-        <Grid gridTemplateColumns="minmax(260px, 1fr) minmax(0, 2.3fr) minmax(280px, 1.15fr)" gap={16}>
+        <Grid gridTemplateColumns="minmax(256px, 0.95fr) minmax(0, 2.3fr) minmax(272px, 1.1fr)" gap={16}>
           {/* Lenses */}
           <Flex flexDirection="column" gap={16} style={{ minWidth: 0 }}>
             {(["NOC", "SOC", "BOC"] as Lens[]).map((l) => (
@@ -302,7 +303,7 @@ export const MissionControl = () => {
                 <Grid gridTemplateColumns="minmax(0, 1fr) minmax(0, 1fr)" gap={12}>
                   <Surface style={{ padding: 12, border: `1px solid ${Colors.Border.Neutral.Default}` }}>
                     <Text textStyle="small" style={{ letterSpacing: 1, color: Colors.Text.Neutral.Subdued }}>
-                      {leading ? `LEADING HYPOTHESIS · CONFIDENCE ${leading.confidence.toFixed(2)}` : "HYPOTHESIS"}
+                      {leading ? `LEADING HYPOTHESIS · ${leading.confidence.toFixed(2)}` : "HYPOTHESIS"}
                     </Text>
                     <Text style={{ display: "block", marginTop: 6 }}>
                       {leading ? (

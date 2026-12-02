@@ -73,7 +73,7 @@ export const PhaseRail = ({ status }: { status: IncidentStatus }) => (
           {i > 0 && (
             <span
               style={{
-                width: 22,
+                width: 16,
                 borderTop: `2px ${done || current ? "solid" : "dashed"} ${done ? Colors.Charts.Status.Ideal.Default : Colors.Border.Neutral.Default}`,
               }}
             />
@@ -106,6 +106,14 @@ export const PhaseRail = ({ status }: { status: IncidentStatus }) => (
   </Flex>
 );
 
+/** Names short enough for a node of the constellation; the full name stays in the tooltip. */
+const shortName = (n: string) =>
+  n
+    .replace(/ \(Dynatrace\)$/, "")
+    .replace(/ Agent$/, "")
+    .replace(/ Troubleshooting$/, "")
+    .replace(/ Operations$/, "");
+
 const STATE_TONE: Record<AgentRunState, Tone> = { working: "ai", waiting: "warning", done: "success", failed: "critical", idle: "neutral" };
 const STATE_TEXT: Record<AgentRunState, string> = { working: "working", waiting: "waiting for a person", done: "done", failed: "failed", idle: "idle" };
 
@@ -123,7 +131,7 @@ const AgentNode = ({ id, state, note }: { id: string; state: AgentRunState; note
       }}
     >
       <div style={{ fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={agentName(id)}>
-        {agentName(id).replace(/ Agent$/, "")}
+        {shortName(agentName(id))}
       </div>
       <div style={{ fontSize: 11, color: Colors.Text.Neutral.Subdued, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {state === "done" ? "✓ " : state === "working" ? "● " : state === "waiting" ? "■ " : "— "}
