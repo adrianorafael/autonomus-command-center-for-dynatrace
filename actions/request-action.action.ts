@@ -10,8 +10,14 @@ import type { ActionRequest } from "../ui/app/core/model";
 
 export default async (input: Omit<ActionRequest, "confidence"> & { confidence?: number | string }) => {
   const store = new AccStore(new AppStateKV());
+  // The Remediation Agent answers "action|target"; keep the workflow's target as the fallback.
+  const [rawAction, rawTarget] = String(input.action ?? "").split("|");
+  const action = rawAction.trim().toLowerCase() as ActionRequest["action"];
+  const target = (rawTarget ?? "").trim().replace(/[`*]/g, "").slice(0, 120) || input.target;
   const req: ActionRequest = {
     ...input,
+    action,
+    target,
     environment: input.environment ?? "production",
     confidence: input.confidence === undefined || input.confidence === "" ? undefined : Number(input.confidence),
   };

@@ -68,7 +68,7 @@ export interface JournalEntry {
 
 export interface Hypothesis {
   id: string;
-  agent: AgentId | string;
+  agent: string;
   text: string;
   confidence: number; // 0..1
   status: "open" | "confirmed" | "discarded";
@@ -107,10 +107,10 @@ export interface Incident {
   mitigatedAt?: string;
   resolvedAt?: string;
   closedAt?: string;
-  commander: AgentId | string;
+  commander: string;
   hypotheses: Hypothesis[];
   journal: JournalEntry[];
-  agents: { id: AgentId | string; state: AgentRunState; note?: string }[];
+  agents: { id: string; state: AgentRunState; note?: string }[];
   itsm: ItsmRefs;
   impact?: BusinessImpact;
   humanWarRoom?: { provider: "teams" | "meet" | "zoom" | "slack"; joinedRoles: string[]; open: boolean };
@@ -126,7 +126,7 @@ export interface ActionRequest {
   environment: Environment;
   target: string; // service, flag key, pipeline …
   reason: string;
-  requestedBy: AgentId | string;
+  requestedBy: string;
   params?: Record<string, string | number | boolean>;
   confidence?: number;
 }
@@ -243,7 +243,7 @@ export interface Postmortem {
   title: string;
   status: "draft" | "in-review" | "published";
   createdAt: string;
-  createdBy: AgentId | string;
+  createdBy: string;
   summary: string;
   impact: BusinessImpact & { failedOrders?: number; affectedSessions?: number };
   timeline: { at: string; text: string; key?: boolean }[];

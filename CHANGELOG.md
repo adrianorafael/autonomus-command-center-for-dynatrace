@@ -3,6 +3,24 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.3.2] - 2026-12-02
+
+### Added
+- `scenario` function op `export`, and an offline preview mode (`?snapshot=1`) to review a tenant's ACC records
+  outside Dynatrace. The export stays local; it is never committed.
+
+### Fixed
+- Verdicts keep no markdown markers or leading dashes; long hypotheses are shortened on Mission Control.
+
+## [0.3.1] - 2026-12-02
+
+### Fixed
+- The Remediation Agent now names its target (`action|target`, e.g. `feature-flag-off|fast-capture`), so approvals
+  show the flag or release instead of the problem id.
+- Pending approvals past their deadline are expired by the Governance Agent and noted in the journal; a rejected or
+  expired freeze proposal is released so the SLO Agent can propose again.
+- Lint findings (deprecated `NumberInput` and icon, unsafe stringification, redundant types) resolved.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

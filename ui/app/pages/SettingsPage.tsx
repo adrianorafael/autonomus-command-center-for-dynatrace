@@ -8,7 +8,7 @@ import React, { useEffect, useState } from "react";
 import { PageLayout, Flex, Grid } from "@dynatrace/strato-components/layouts";
 import { Text, Strong } from "@dynatrace/strato-components/typography";
 import { Button } from "@dynatrace/strato-components/buttons";
-import { Select, Switch, NumberInput, FormField, Label } from "@dynatrace/strato-components/forms";
+import { Select, Switch, NumberInputV2 as NumberInput, FormField, Label } from "@dynatrace/strato-components/forms";
 import { DataTable } from "@dynatrace/strato-components/tables";
 import { MessageContainer } from "@dynatrace/strato-components/content";
 import { showToast } from "@dynatrace/strato-components/notifications";
@@ -130,7 +130,7 @@ export const SettingsPage = () => {
             <Flex flexDirection="column" gap={12}>
               <FormField>
                 <Label>ITSM for official records</Label>
-                <Select value={draft.itsm} onChange={(v) => v && setDraft({ ...draft, itsm: v as AccConfig["itsm"] })}>
+                <Select value={draft.itsm} onChange={(v) => v && setDraft({ ...draft, itsm: v })}>
                   <Select.Content>
                     <Select.Option value="servicenow">ServiceNow</Select.Option>
                     <Select.Option value="jira">Jira Service Management</Select.Option>
@@ -140,7 +140,7 @@ export const SettingsPage = () => {
               </FormField>
               <FormField>
                 <Label>Approval channel</Label>
-                <Select value={draft.approvalChannel} onChange={(v) => v && setDraft({ ...draft, approvalChannel: v as AccConfig["approvalChannel"] })}>
+                <Select value={draft.approvalChannel} onChange={(v) => v && setDraft({ ...draft, approvalChannel: v })}>
                   <Select.Content>
                     <Select.Option value="app">ACC Approvals inbox</Select.Option>
                     <Select.Option value="slack">Slack (buttons)</Select.Option>

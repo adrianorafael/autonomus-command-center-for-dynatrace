@@ -11,7 +11,7 @@ import { Chip } from "@dynatrace/strato-components/content";
 import { Button } from "@dynatrace/strato-components/buttons";
 import { DataTable } from "@dynatrace/strato-components/tables";
 import { showToast } from "@dynatrace/strato-components/notifications";
-import { PlayIcon, WorkflowsIcon } from "@dynatrace/strato-icons";
+import { AutomationEngineIcon, PlayIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { workflowsClient } from "@dynatrace-sdk/client-automation";
 import { useAcc } from "../data/AccContext";
@@ -114,7 +114,7 @@ export const AgentsPage = () => {
         <PageTitle
           title="Agents"
           subtitle="Every agent is a Dynatrace workflow with at least one Dynatrace Intelligence step. Side effects only leave through the Action Gateway."
-          actions={<Chip size="condensed"><WorkflowsIcon /> {offline ? "workflows: offline preview" : wfs ? `${wfs.length} ACC workflows on this tenant` : "reading workflows…"}</Chip>}
+          actions={<Chip size="condensed"><AutomationEngineIcon /> {offline ? "workflows: offline preview" : wfs ? `${wfs.length} ACC workflows on this tenant` : "reading workflows…"}</Chip>}
         />
         {error && <Subtle>Could not read workflows: {error}</Subtle>}
         <Grid gridTemplateColumns="repeat(auto-fill, minmax(340px, 1fr))" gap={12}>

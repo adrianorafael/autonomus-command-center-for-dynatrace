@@ -71,6 +71,15 @@ export const AccProvider = ({ children }: { children: React.ReactNode }) => {
     try {
       if (offline && !seeded.current) {
         seeded.current = true;
+        // Offline review of a tenant export (scenario function, op "export") placed next to the built UI as
+        // snapshot.json — local only, never committed. Without it, the demonstration scenario is used.
+        const snap = new URLSearchParams(window.location.search).get("snapshot");
+        if (snap === "1") {
+          const res = await fetch("/ui/snapshot.json");
+          const rows = (await res.json()) as { key: string; value: string }[];
+          for (const r of rows) await store.kv.set(r.key, r.value);
+          seeded.current = true;
+        } else {
         await seedScenario(store);
         const now = new Date().toISOString();
         await store.beat("incident-commander", { lastRunAt: now, lastOutcome: "success", lastMessage: "Demo: opened 3 incidents" });
@@ -78,6 +87,7 @@ export const AccProvider = ({ children }: { children: React.ReactNode }) => {
         await store.beat("governance-agent", { lastRunAt: now, lastOutcome: "success", lastMessage: "Demo: 3 ITSM incidents in sync" });
         await store.beat("coverage-agent", { lastRunAt: now, lastOutcome: "success", lastMessage: "Demo: coverage 71%" });
         await store.beat("postmortem-agent", { lastRunAt: now, lastOutcome: "success", lastMessage: "Demo: 1 draft in review" });
+        }
       }
       const [incidents, approvals, postmortems, slo, coverage, config, heartbeats] = await Promise.all([
         store.listIncidents(),

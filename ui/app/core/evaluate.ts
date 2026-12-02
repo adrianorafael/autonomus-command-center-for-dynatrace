@@ -5,7 +5,7 @@
  */
 import { serviceLevelObjectivesClient, serviceLevelObjectivesEvaluationClient } from "@dynatrace-sdk/client-service-level-objectives";
 import { evaluateCoverage } from "./coverage";
-import { requestAction } from "./gateway";
+import { expireApprovals, requestAction } from "./gateway";
 import type { SloStatus } from "./model";
 import { draftPostmortem } from "./postmortem";
 import { problemStatusQuery, Q_BIZEVENT_PROVIDERS, Q_NODE_COUNTS } from "./queries";
@@ -114,7 +114,8 @@ export async function syncGovernance(store: AccStore) {
       resolved++;
     }
   }
-  return { created, resolved };
+  const expired = await expireApprovals(store);
+  return { created, resolved, expired };
 }
 
 /** Finds the oldest resolved incident without a post-mortem, saves a structural draft and returns its journal as context. */

@@ -68,6 +68,7 @@ export default defineConfig([
   {
     files: ["**/*.ts", "**/*.tsx"],
     ignores: [
+      "ui/app/help/content.ts", // generated from docs/help by scripts/gen-help.mjs (placeholder URLs trip no-secrets)
       "**/*.action.*",
       "**/*.widget.*",
       "**/*.test.ts",

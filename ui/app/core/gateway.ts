@@ -19,13 +19,14 @@ import { AccStore, newId } from "./store";
 export type Executor = (req: ActionRequest) => Promise<ExecutionResult>;
 
 /** Simulated executor: no external call. ITSM numbers are deterministic placeholders marked as simulated. */
-export const simulatedExecutor: Executor = async (req) => ({
+export const simulatedExecutor: Executor = (req) =>
+  Promise.resolve({
   executor: "simulated",
   ok: true,
   message: `${ACTION_LABELS[req.action]} on ${req.target} (simulated executor: no change was made to the target system).`,
   at: new Date().toISOString(),
   verification: "pending",
-});
+  });
 
 const entry = (e: Omit<JournalEntry, "id" | "at">, at = new Date()): JournalEntry => ({
   id: newId("j", at),
@@ -146,6 +147,7 @@ export async function decideApproval(
   }
   await store.saveApproval(a);
   if (decision === "approved" && a.execution?.ok) await applyEffects(store, a.request, decidedBy, now);
+  if (decision === "rejected") await releaseProposal(store, a.request);
   return a;
 }
 
@@ -181,8 +183,22 @@ export async function expireApprovals(store: AccStore, now = new Date()): Promis
     if (a.status === "pending" && new Date(a.expiresAt).getTime() < now.getTime()) {
       a.status = "expired";
       await store.saveApproval(a);
+      await releaseProposal(store, a.request);
+      if (a.incidentId) {
+        await store.appendJournal(a.incidentId, [
+          entry({ kind: "approval", actor: "action-gateway", ref: a.id, text: `Expired without a decision: ${ACTION_LABELS[a.request.action] ?? a.request.action} on ${a.request.target}. Nothing was executed.` }, now),
+        ]);
+      }
       n++;
     }
   }
   return n;
+}
+
+/** A freeze proposal that was rejected or expired is released, so the SLO Agent may propose again later. */
+async function releaseProposal(store: AccStore, req: ActionRequest): Promise<void> {
+  if (req.action !== "freeze-deployments") return;
+  const snap = await store.getSloSnapshot();
+  if (!snap) return;
+  await store.saveSloSnapshot({ ...snap, slos: snap.slos.map((x) => ((x.name === req.target || x.id === req.target) && x.freeze === "proposed" ? { ...x, freeze: "none" } : x)) });
 }

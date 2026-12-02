@@ -35,7 +35,7 @@ export const HelpPage = () => {
               {s.diagrams.map((d) => (
                 <Flex key={d.src} flexDirection="column" gap={6}>
                   <Text textStyle="small">{d.title}</Text>
-                  <div style={{ overflowX: "auto", background: "#16161d", borderRadius: 8, padding: 8 }}>
+                  <div style={{ overflowX: "auto", borderRadius: 8 }}>
                     <img src={d.src} alt={d.title} style={{ display: "block", minWidth: 1100, width: "100%" }} />
                   </div>
                 </Flex>

@@ -28,17 +28,19 @@ export interface KV {
 
 export class MemoryKV implements KV {
   private m = new Map<string, string>();
-  async get(key: string) {
-    return this.m.get(key);
+  get(key: string): Promise<string | undefined> {
+    return Promise.resolve(this.m.get(key));
   }
-  async set(key: string, value: string) {
+  set(key: string, value: string): Promise<void> {
     this.m.set(key, value);
+    return Promise.resolve();
   }
-  async list(prefix: string) {
-    return [...this.m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value }));
+  list(prefix: string): Promise<{ key: string; value: string }[]> {
+    return Promise.resolve([...this.m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value })));
   }
-  async del(key: string) {
+  del(key: string): Promise<void> {
     this.m.delete(key);
+    return Promise.resolve();
   }
 }
 
@@ -54,7 +56,7 @@ const parse = <T>(raw: string | undefined): T | undefined => {
 };
 
 export class AccStore {
-  constructor(private readonly kv: KV) {}
+  constructor(readonly kv: KV) {}
 
   async getConfig(): Promise<AccConfig> {
     return normalizeConfig(parse<Partial<AccConfig>>(await this.kv.get("config")));

@@ -20,6 +20,8 @@ export interface LiveProblem {
 
 const REFRESH_MS = 120_000;
 
+const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+
 const DEMO: LiveProblem[] = [
   { id: "P-DEMO-4127", displayId: "P-DEMO-4127", name: "Failure rate increase on checkout-service", category: "ERROR", start: new Date(Date.now() - 470_000).toISOString(), users: 3870, root: "pricing-engine" },
   { id: "P-DEMO-4131", displayId: "P-DEMO-4131", name: "Suspicious login burst on identity-service", category: "CUSTOM_ALERT", start: new Date(Date.now() - 150_000).toISOString() },
@@ -33,13 +35,13 @@ export function useLiveProblems(offline: boolean) {
   const problems: LiveProblem[] = (r.data?.records ?? []).filter(Boolean).map((x) => {
     const rec = x as Record<string, unknown>;
     return {
-      id: String(rec["event.id"]),
-      displayId: String(rec["display_id"] ?? rec["event.id"]),
-      name: String(rec["event.name"] ?? ""),
-      category: String(rec["event.category"] ?? ""),
-      start: String(rec["event.start"] ?? ""),
+      id: str(rec["event.id"]),
+      displayId: str(rec["display_id"]) || str(rec["event.id"]),
+      name: str(rec["event.name"]),
+      category: str(rec["event.category"]),
+      start: str(rec["event.start"]),
       users: rec["dt.davis.affected_users_count"] == null ? undefined : Number(rec["dt.davis.affected_users_count"]),
-      root: rec["root_cause_entity_name"] == null ? undefined : String(rec["root_cause_entity_name"]),
+      root: str(rec["root_cause_entity_name"]) || undefined,
     };
   });
   return { problems, loading: r.isLoading, error: r.error?.message };

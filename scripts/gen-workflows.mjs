@@ -120,7 +120,7 @@ const workflows = [
         DI_GEN,
         gen(
           "Choose the single best remediation for this incident.",
-          `You are the Remediation Agent of an autonomous NOC. From the SRE Agent report, choose exactly one action from this list and answer with that action id only, no other words: ${ACTIONS}. If the report recommends turning off a feature flag, answer feature-flag-off. If it recommends a rollback, answer rollback-deployment. If nothing clearly applies, answer notify-owner.`,
+          `You are the Remediation Agent of an autonomous NOC. From the SRE Agent report, choose exactly one action from this list: ${ACTIONS}. Answer on one line in the form action|target and nothing else, where target is the exact feature flag key, release, workload or service the action applies to, as named in the report. Examples: feature-flag-off|new-pricing-engine · rollback-deployment|checkout-service v2.31.0 · notify-owner|checkout-service. If nothing clearly applies, answer notify-owner|<affected service>.`,
           '{{ result("call_sre_agent")["text"] }}',
         ),
         4,
@@ -132,9 +132,9 @@ const workflows = [
         A("request-action"),
         {
           incidentId: '{{ result("open_incident")["incidentId"] }}',
-          action: '{{ result("choose_action")["text"] | trim | lower }}',
+          action: '{{ result("choose_action")["text"] | trim }}',
           environment: "production",
-          target: '{{ event()["display_id"] }}',
+          target: '{{ event()["display_id"] }}', // fallback when the answer carries no "|target"
           reason: '{{ result("record_finding")["hypothesis"] }}',
           requestedBy: "remediation-agent",
           confidence: "0.8",

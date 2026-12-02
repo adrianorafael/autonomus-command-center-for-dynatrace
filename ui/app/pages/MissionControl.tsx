@@ -68,7 +68,7 @@ const IncidentCard = ({ inc, onOpen }: { inc: Incident; onOpen: () => void }) =>
       </Subtle>
       {top && (
         <Text textStyle="small">
-          <AiMark>Leading hypothesis {Math.round(top.confidence * 100)}%:</AiMark> {top.text}
+          <AiMark>Leading hypothesis {Math.round(top.confidence * 100)}%:</AiMark> {top.text.length > 220 ? `${top.text.slice(0, 217)}…` : top.text}
         </Text>
       )}
       <Flex gap={12} alignItems="center" flexWrap="wrap">

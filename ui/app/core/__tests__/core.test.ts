@@ -72,7 +72,7 @@ describe("problem status query", () => {
   it("drops ids that are not plain identifiers", async () => {
     const { problemStatusQuery } = await import("../queries");
     expect(problemStatusQuery(['P-1"); fetch logs //'])).toBeUndefined();
-    expect(problemStatusQuery(["P-261202179"])).toContain('array("P-261202179")');
+    expect(problemStatusQuery(["P-0000001"])).toContain('array("P-0000001")');
   });
 });
 
@@ -102,6 +102,8 @@ describe("incident commander", () => {
     expect(hypothesisFromReport("sre-agent", text)?.text).toBe("Flag X breaks checkout since 14:00.");
     expect(hypothesisFromReport("sre-agent", text)?.evidence[0]).toContain("/ui/entity/SERVICE-1");
     expect(recommendationsFromReport(text)).toEqual(["Turn off flag X", "Add a test"]);
+    const real = "I now have sufficient evidence.\n\n---\n\n**Verdict** — This is an availability problem affecting the **checkout-service**, caused by flag `new-pricing-engine`.";
+    expect(hypothesisFromReport("sre-agent", real)?.text).toBe("This is an availability problem affecting the checkout-service, caused by flag new-pricing-engine.");
   });
 });
 
@@ -118,5 +120,16 @@ describe("coverage and scenario", () => {
     expect((await store.listIncidents()).length).toBe(4);
     await store.clearDemo();
     expect((await store.listIncidents()).map((i) => i.id)).toEqual(["REAL"]);
+  });
+});
+
+describe("approval expiry", () => {
+  it("expires stale requests and releases freeze proposals", async () => {
+    const { expireApprovals } = await import("../gateway");
+    const store = new AccStore(new MemoryKV());
+    await store.saveSloSnapshot({ evaluatedAt: "", source: "slo-api", slos: [{ id: "s", name: "Checkout", target: 99, status: "FAILURE", freeze: "proposed" }] });
+    await requestAction(store, req({ action: "freeze-deployments", target: "Checkout" }), undefined, new Date(Date.now() - 2 * 3600_000));
+    expect(await expireApprovals(store)).toBe(1);
+    expect((await store.getSloSnapshot())?.slos[0].freeze).toBe("none");
   });
 });
