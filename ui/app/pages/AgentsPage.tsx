@@ -7,7 +7,7 @@
  */
 import React, { useState } from "react";
 import { PageLayout, Flex, Grid } from "@dynatrace/strato-components/layouts";
-import { Heading, Text } from "@dynatrace/strato-components/typography";
+import { Heading } from "@dynatrace/strato-components/typography";
 import { DataTable } from "@dynatrace/strato-components/tables";
 import { MessageContainer } from "@dynatrace/strato-components/content";
 import { ToggleButtonGroup } from "@dynatrace/strato-components/forms";
@@ -63,53 +63,50 @@ export const AgentsPage = () => {
       <Flex flexDirection="column" padding={24} gap={16}>
         <AgentsSummary agents={AGENTS} find={find} runs={runs} heartbeats={heartbeats} rangeLabel={rangeLabel} offline={offline} loading={loading || load === "loading"} />
 
-        {offline && (
-          <MessageContainer variant="neutral">
-            <MessageContainer.Description>Offline preview: workflows and executions are read from the tenant when the app runs in Dynatrace. Heartbeats come from App State.</MessageContainer.Description>
-          </MessageContainer>
-        )}
         {(error || execError) && (
           <MessageContainer variant="critical">
             <MessageContainer.Description>Could not read {error ? "workflows" : "executions"}: {error ?? execError}</MessageContainer.Description>
           </MessageContainer>
         )}
 
-        <Flex justifyContent="space-between" alignItems="center" gap={12} flexWrap="wrap">
-          <Flex alignItems="center" gap={16} flexWrap="wrap">
+        <Flex flexDirection="column" gap={8}>
+          <Flex justifyContent="space-between" alignItems="center" gap={12} flexWrap="wrap">
             <Flex alignItems="center" gap={8}>
               <AiIcon />
               <Heading level={5}>Agent team</Heading>
               <Subtle>· {AGENTS.length} in the catalog</Subtle>
             </Flex>
             <Flex alignItems="center" gap={12} flexWrap="wrap">
+              <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Neutral.Subdued }}>
+                <BarChartIcon />
+                <Subtle>bars: {per}</Subtle>
+              </Flex>
+              <ToggleButtonGroup value={range} onChange={(v: string) => setRange(v as RangeId)}>
+                {(Object.keys(RANGES) as RangeId[]).map((r) => (
+                  <ToggleButtonGroup.Item key={r} value={r}>
+                    {RANGES[r].label}
+                  </ToggleButtonGroup.Item>
+                ))}
+              </ToggleButtonGroup>
+            </Flex>
+          </Flex>
+          <Flex alignItems="center" gap={24} flexWrap="wrap" style={{ rowGap: 8 }}>
+            <Flex alignItems="center" gap={16} flexWrap="wrap" style={{ rowGap: 8 }}>
               {(["acc", "dynatrace", "external"] as const).map((k) => (
-                <Flex key={k} alignItems="center" gap={6}>
+                <Flex key={k} alignItems="center" gap={8}>
                   <Swatch kind={k} />
                   <Subtle>{k === "dynatrace" ? "Dynatrace, orchestrated" : k === "external" ? "External via MCP" : ORIGIN_TEXT[k]}</Subtle>
                 </Flex>
               ))}
             </Flex>
-            <Flex alignItems="center" gap={12} flexWrap="wrap">
-              {LEGEND_STATES.map((s) => (
-                <Flex key={s.tone} alignItems="center" gap={6}>
-                  <Dot tone={s.tone} hollow={s.tone === "idle"} />
-                  <Text textStyle="small">{s.text}</Text>
+            <Flex alignItems="center" gap={16} flexWrap="wrap" style={{ rowGap: 8 }}>
+              {LEGEND_STATES.map((st) => (
+                <Flex key={st.tone} alignItems="center" gap={8}>
+                  <Dot tone={st.tone} hollow={st.tone === "idle"} />
+                  <Subtle>{st.text}</Subtle>
                 </Flex>
               ))}
             </Flex>
-          </Flex>
-          <Flex alignItems="center" gap={8}>
-            <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Neutral.Subdued }}>
-              <BarChartIcon />
-              <Subtle>bars: {per}</Subtle>
-            </Flex>
-            <ToggleButtonGroup value={range} onChange={(v: string) => setRange(v as RangeId)}>
-              {(Object.keys(RANGES) as RangeId[]).map((r) => (
-                <ToggleButtonGroup.Item key={r} value={r}>
-                  {RANGES[r].label}
-                </ToggleButtonGroup.Item>
-              ))}
-            </ToggleButtonGroup>
           </Flex>
         </Flex>
 

@@ -23,7 +23,7 @@ const ITSM_NAME: Record<AccConfig["itsm"], string> = { servicenow: "ServiceNow",
 
 /** Four-level segmented picker built from Strato buttons (toggle buttons in a labelled group). */
 export const LevelPicker = ({ value, onChange, label, disabled }: { value: AutonomyLevel; onChange: (l: AutonomyLevel) => void; label: string; disabled?: boolean }) => (
-  <div role="group" aria-label={label} style={{ display: "inline-flex", gap: 2, padding: 2, borderRadius: 6, border: `1px solid ${Colors.Border.Neutral.Default}` }}>
+  <div role="group" aria-label={label} style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 8, border: `1px solid ${Colors.Border.Neutral.Default}` }}>
     {LEVELS.map((l) => {
       const on = l === value;
       return (
@@ -45,7 +45,7 @@ export const LevelPicker = ({ value, onChange, label, disabled }: { value: Auton
   </div>
 );
 
-const COLS = "minmax(160px, 1.3fr) repeat(3, 144px) minmax(130px, 1fr)";
+const COLS = "minmax(170px, 1.4fr) repeat(3, 156px) minmax(150px, 0.8fr)";
 
 const HeaderCell = ({ children }: { children: React.ReactNode }) => (
   <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11 }}>
@@ -63,8 +63,8 @@ export const PolicyMatrix = ({
   onChange: (action: PolicyRule["action"], env: Environment, level: AutonomyLevel) => void;
 }) => (
   <div style={{ overflowX: "auto", minWidth: 0 }}>
-    <div role="table" aria-label="Autonomy policy by action type and environment" style={{ minWidth: 770 }}>
-      <div role="row" style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, padding: "8px 8px", borderBottom: `1px solid ${Colors.Border.Neutral.Default}` }}>
+    <div role="table" aria-label="Autonomy policy by action type and environment" style={{ minWidth: 830 }}>
+      <div role="row" style={{ display: "grid", gridTemplateColumns: COLS, gap: 8, alignItems: "center", padding: "8px 8px", borderBottom: `1px solid ${Colors.Border.Neutral.Default}` }}>
         <span role="columnheader">
           <HeaderCell>Action type</HeaderCell>
         </span>
@@ -117,7 +117,7 @@ export const PolicyMatrix = ({
                 role="cell"
                 key={e}
                 style={{
-                  padding: 3,
+                  padding: 6,
                   borderRadius: 8,
                   border: `1px solid ${r[e] === "L2" ? Colors.Border.Warning.Accent : "transparent"}`,
                   background: r[e] === "L2" ? Colors.Background.Container.Warning.Default : undefined,
@@ -144,7 +144,7 @@ export const PolicyMatrix = ({
                     {r.approverRole && r.approverRole !== "—" ? r.approverRole : "Operations lead"}
                   </Text>
                   <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
-                    only when confidence is low
+                    if confidence is low
                   </Text>
                 </Flex>
               ) : (
@@ -164,7 +164,7 @@ export const PolicyMatrix = ({
 export const LevelLegend = () => (
   <Flex alignItems="center" gap={16} flexWrap="wrap">
     {LEVELS.map((l) => (
-      <Flex key={l} alignItems="center" gap={6}>
+      <Flex key={l} alignItems="center" gap={8}>
         <span
           style={{
             fontSize: 11,
@@ -186,7 +186,7 @@ export const LevelLegend = () => (
         <Text textStyle="small">{LEVEL_TEXT[l].name}</Text>
       </Flex>
     ))}
-    <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Warning.Default }}>
+    <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Warning.Default }}>
       <CheckmarkIcon />
       <Text textStyle="small">Amber band: a person approves first</Text>
     </Flex>

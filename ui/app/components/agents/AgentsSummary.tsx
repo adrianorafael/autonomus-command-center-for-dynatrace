@@ -17,8 +17,8 @@ import { originOf } from "./AgentCard";
 const Cell = ({ label, children, hint, first }: { label: string; children: React.ReactNode; hint?: React.ReactNode; first?: boolean }) => (
   <Flex
     flexDirection="column"
-    gap={2}
-    style={{ padding: "4px 16px", minWidth: 0, borderLeft: first ? undefined : `1px solid ${Colors.Border.Neutral.Default}` }}
+    gap={4}
+    style={{ padding: first ? "8px 16px 8px 0" : "8px 16px", minWidth: 0, borderLeft: first ? undefined : `1px solid ${Colors.Border.Neutral.Default}` }}
   >
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, textTransform: "uppercase", letterSpacing: "0.08em", fontSize: 11 }}>
       {label}
@@ -83,8 +83,8 @@ export const AgentsSummary = ({
   const dash = offline ? "—" : loading && !have ? "…" : "—";
 
   return (
-    <Surface style={{ padding: "12px 0" }}>
-      <Grid gridTemplateColumns="repeat(auto-fit, minmax(200px, 1fr))" gap={8}>
+    <Surface style={{ padding: "8px 16px" }}>
+      <Grid gridTemplateColumns="repeat(auto-fit, minmax(200px, 1fr))" gap={0} style={{ rowGap: 16 }}>
         <Cell label="Active agents" first hint={`${byOrigin.acc} ACC · ${byOrigin.dynatrace} Dynatrace · ${byOrigin.external} external`}>
           <Flex alignItems="baseline" gap={6}>
             <Big>{offline ? "—" : active}</Big>

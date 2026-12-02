@@ -33,6 +33,9 @@ import Colors from "@dynatrace/strato-design-tokens/colors";
 import { workflowsClient } from "@dynatrace-sdk/client-automation";
 import { LevelChip } from "../ui";
 import { ago, clock } from "../format";
+
+/** "just now" under a minute, otherwise the shared relative time. */
+const since = (iso: string) => (Date.now() - Date.parse(iso) < 60_000 ? "just now" : ago(iso));
 import type { AgentInfo } from "../../core/agents";
 import type { AgentHeartbeat } from "../../core/model";
 import { rateText, runtimeText, successRate, type Bucket } from "./executionStats";
@@ -90,7 +93,7 @@ export type WfLoad = "loading" | "error" | "ready";
 
 const status = (a: AgentInfo, wf: WfInfo | undefined, step: boolean, offline: boolean, load: WfLoad, hb?: AgentHeartbeat): { tone: Tone; text: string } => {
   if (!a.workflowTitle) return { tone: "idle", text: "Not connected" };
-  if (offline) return hb?.lastOutcome === "error" ? { tone: "failed", text: "Last report failed" } : { tone: "idle", text: "Offline preview" };
+  if (offline) return hb?.lastOutcome === "error" ? { tone: "failed", text: "Last report failed" } : { tone: "idle", text: "Preview" };
   if (load === "loading") return { tone: "idle", text: "Reading workflows…" };
   if (load === "error") return { tone: "idle", text: "State unknown" };
   if (!wf) return { tone: "idle", text: "Not installed" };
@@ -167,7 +170,7 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
   const note = !a.workflowTitle
     ? "Planned: needs MCP gateway support for external servers."
     : offline
-      ? "Offline preview: executions are read from the tenant's workflows."
+      ? "No executions in the offline preview."
       : load === "loading"
         ? "Reading the agent workflows…"
         : load === "error"
@@ -199,7 +202,7 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
         padding: 16,
         display: "flex",
         flexDirection: "column",
-        gap: 10,
+        gap: 12,
         minWidth: 0,
         outline: attention ? `2px solid ${Colors.Border.Warning.Accent}` : undefined,
         outlineOffset: -1,
@@ -222,44 +225,51 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
           {ICONS[a.id]}
         </div>
         <Flex flexDirection="column" gap={2} style={{ minWidth: 0, flex: 1 }}>
-          <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
-            <Flex alignItems="center" gap={8} style={{ minWidth: 0 }}>
-              <Heading level={5} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {a.name}
-              </Heading>
-              <Chip size="condensed" color={origin === "dynatrace" ? "primary" : "neutral"}>
+          <Flex justifyContent="space-between" alignItems="center" gap={8}>
+            <Flex alignItems="center" gap={8} style={{ minWidth: 0, flex: 1 }}>
+              <span title={a.name} style={{ minWidth: 0, overflow: "hidden" }}>
+                <Heading level={5} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {a.name}
+                </Heading>
+              </span>
+              <Chip size="condensed" color={origin === "dynatrace" ? "primary" : "neutral"} style={{ flexShrink: 0 }}>
                 {ORIGIN_TEXT[origin]}
               </Chip>
             </Flex>
-            <Flex alignItems="center" gap={6}>
+            <Flex alignItems="center" gap={8} style={{ flexShrink: 0 }}>
               <Dot tone={st.tone} hollow={st.tone === "idle"} />
               <Text textStyle="small-emphasized" style={{ color: TONE_COLOR[st.tone], whiteSpace: "nowrap" }}>
                 {st.text}
               </Text>
             </Flex>
           </Flex>
-          <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+          <Text
+            textStyle="small"
+            style={{ color: Colors.Text.Neutral.Subdued, lineHeight: "16px", minHeight: 32, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+          >
             {a.role}
           </Text>
         </Flex>
       </Flex>
 
-      <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
-        <Flex alignItems="center" gap={6} style={{ color: Colors.Text.Neutral.Subdued, minWidth: 0 }}>
+      <Flex justifyContent="space-between" alignItems="center" gap={8}>
+        <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued, minWidth: 0, flex: 1 }}>
           {scheduled ? <ClockIcon /> : /^(called|step)/i.test(a.trigger) ? <ArrowRightIcon /> : <EventIcon />}
-          <Text textStyle="small">{a.trigger}</Text>
+          <Text textStyle="small" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {a.trigger}
+          </Text>
         </Flex>
-        <Flex alignItems="center" gap={6}>
+        <Flex alignItems="center" gap={4} style={{ flexShrink: 0 }}>
           <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
             up to
           </Text>
-          <LevelChip level={a.maxLevel} long />
+          <LevelChip level={a.maxLevel} />
         </Flex>
       </Flex>
 
       <Divider />
 
-      <Grid gridTemplateColumns="repeat(4, minmax(0, 1fr))" gap={8}>
+      <Grid gridTemplateColumns="repeat(4, minmax(0, 1fr))" gap={12} style={{ alignItems: "start" }}>
         <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
           <Label>Last</Label>
           <Value>{own && wf?.lastAt ? clock(wf.lastAt) : "—"}</Value>
@@ -267,13 +277,9 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
         <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
           <Label>Success</Label>
           <Value color={rate !== undefined && rate < 95 ? Colors.Text.Warning.Default : undefined}>{rate !== undefined ? rateText(rate) : dash}</Value>
-          <ProgressBar
-            value={rate ?? 0}
-            max={100}
-            density="condensed"
-            color={rate === undefined ? "neutral" : rate >= 95 ? "success" : "warning"}
-            aria-label={`Success rate ${rateText(rate)}`}
-          />
+          {rate !== undefined && (
+            <ProgressBar value={rate} max={100} density="condensed" color={rate >= 95 ? "success" : "warning"} aria-label={`Success rate ${rateText(rate)}`} />
+          )}
         </Flex>
         <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
           <Label>Mean time</Label>
@@ -281,7 +287,7 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
         </Flex>
         <Flex flexDirection="column" gap={2} style={{ minWidth: 0 }}>
           <Label>Heartbeat</Label>
-          <Value>{hb?.lastRunAt ? ago(hb.lastRunAt) : "—"}</Value>
+          <Value>{hb?.lastRunAt ? since(hb.lastRunAt) : "—"}</Value>
         </Flex>
       </Grid>
 
@@ -301,9 +307,12 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
         </Flex>
       </Flex>
 
+      <div style={{ minHeight: 40, display: "flex", flexDirection: "column", justifyContent: "center" }}>
       {attention ? (
-        <Flex alignItems="flex-start" gap={8} style={{ padding: "6px 10px", borderRadius: 6, background: Colors.Background.Container.Warning.Default, color: Colors.Text.Warning.Default }}>
-          <WarningIcon />
+        <Flex alignItems="center" gap={8} style={{ padding: "8px 12px", borderRadius: 6, background: Colors.Background.Container.Warning.Default, color: Colors.Text.Warning.Default }}>
+          <span style={{ flexShrink: 0, display: "inline-flex" }}>
+            <WarningIcon />
+          </span>
           <Text textStyle="small">
             <strong>
               {failures} {failures === 1 ? "failure" : "failures"} in {rangeLabel.toLowerCase()}
@@ -312,17 +321,20 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
           </Text>
         </Flex>
       ) : note ? (
-        <Flex alignItems="flex-start" gap={6} style={{ color: Colors.Text.Neutral.Subdued }}>
-          <InformationIcon />
+        <Flex alignItems="center" gap={8} style={{ color: Colors.Text.Neutral.Subdued }}>
+          <span style={{ flexShrink: 0, display: "inline-flex" }}>
+            <InformationIcon />
+          </span>
           <Text textStyle="small">{note}</Text>
         </Flex>
       ) : null}
+      </div>
 
-      <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap" style={{ marginTop: "auto" }}>
-        <Flex alignItems="center" gap={6} style={{ minWidth: 0, flex: 1, color: Colors.Text.Neutral.Subdued }}>
+      <Flex justifyContent="space-between" alignItems="center" gap={8} style={{ marginTop: "auto", minHeight: 32 }}>
+        <Flex alignItems="center" gap={8} style={{ minWidth: 0, flex: 1, color: Colors.Text.Neutral.Subdued }}>
           {hb?.lastMessage ? (
             <>
-              {hb.lastOutcome === "error" ? <WarningIcon /> : <CheckmarkIcon />}
+              <span style={{ flexShrink: 0, display: "inline-flex" }}>{hb.lastOutcome === "error" ? <WarningIcon /> : <CheckmarkIcon />}</span>
               <Text textStyle="small" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {hb.lastMessage}
               </Text>
@@ -331,7 +343,7 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
             <Text textStyle="small">No heartbeat recorded yet</Text>
           )}
         </Flex>
-        <Flex gap={8} alignItems="center">
+        <Flex gap={8} alignItems="center" style={{ flexShrink: 0 }}>
           {own && !a.orchestrated && (
             <Button size="condensed" disabled={busy} onClick={() => void start()}>
               <Button.Prefix>
@@ -342,7 +354,7 @@ export const AgentCard = ({ a, wf, run, stepOf, hb, offline, load, loadingRuns, 
           )}
           {a.workflowTitle && (
             <AppLink appId={WORKFLOWS_APP}>
-              <Flex alignItems="center" gap={4}>
+              <Flex alignItems="center" gap={4} style={{ whiteSpace: "nowrap" }}>
                 <Text textStyle="small-emphasized">Open in Workflows</Text>
                 <ExternalLinkIcon />
               </Flex>

@@ -46,7 +46,7 @@ export const SettingsPage = () => {
   const [draft, setDraft] = useState<AccConfig>(config);
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<SectionId>("autonomy");
-  const wide = useBreakpoint("(min-width: 1366px)");
+  const wide = useBreakpoint("(min-width: 1600px)");
   const narrow = useBreakpoint("(max-width: 1000px)");
 
   // The context refreshes every 15 s with a new object; reset the draft only when the saved content changes.
@@ -131,7 +131,9 @@ export const SettingsPage = () => {
             alignItems="flex-start"
             style={{ padding: "10px 12px", borderRadius: 8, background: Colors.Background.Container.Neutral.Default, color: Colors.Text.Neutral.Subdued }}
           >
-            <SecurityIcon />
+            <span style={{ flexShrink: 0, display: "inline-flex" }}>
+              <SecurityIcon />
+            </span>
             <Text textStyle="small">
               Every action is written to the incident journal before anything runs. An approval that expires is not executed. Below {Math.round(draft.minConfidenceToAct * 100)}% confidence, an L3
               action asks a person first. The executor is simulated in this version: policy, approvals, journal and audit are real; the final effect is not.
