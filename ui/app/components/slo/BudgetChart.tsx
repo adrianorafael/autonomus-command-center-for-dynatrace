@@ -62,7 +62,7 @@ export const BudgetChart = ({
       <TimeseriesChart.YAxis min={0} max={100} label="Budget left" />
       {markers.length > 0 && (
         <TimeseriesChart.Annotations>
-          <TimeseriesAnnotations.Track label="ACC incidents" color={Colors.Charts.Threshold.Bad.Default} symbol="▼">
+          <TimeseriesAnnotations.Track label="Incidents" color={Colors.Charts.Threshold.Bad.Default} symbol="▼">
             {markers.map((i) => (
               <TimeseriesAnnotations.Marker key={i.id} start={new Date(i.declaredAt)} title={`${i.id} · ${i.severity}`} description={i.title} />
             ))}

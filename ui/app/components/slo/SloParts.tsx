@@ -77,16 +77,16 @@ const KpiCard = ({
 }) => (
   <Surface
     style={{
-      padding: 14,
+      padding: 16,
       display: "flex",
       flexDirection: "column",
-      gap: 6,
+      gap: 8,
       minWidth: 0,
     }}
   >
     <Flex
       alignItems="center"
-      gap={6}
+      gap={8}
       style={{ color: Colors.Text.Neutral.Subdued }}
     >
       {icon}
@@ -108,6 +108,7 @@ const Big = ({
       fontSize: 30,
       lineHeight: "36px",
       fontWeight: 600,
+      fontVariantNumeric: "tabular-nums",
       color: toneText(tone),
     }}
   >
@@ -135,7 +136,7 @@ export const SloKpiStrip = ({ slos }: { slos: SloStatus[] }) => {
         icon={<ServiceLevelObjectivesIcon size="small" />}
         label="SLOs meeting target"
       >
-        <Flex alignItems="baseline" gap={6}>
+        <Flex alignItems="baseline" gap={8}>
           <Big tone={met < evaluated.length ? "warning" : "success"}>{met}</Big>
           <Text
             style={{ color: Colors.Text.Neutral.Subdued }}
@@ -200,7 +201,7 @@ export const SloKpiStrip = ({ slos }: { slos: SloStatus[] }) => {
       </KpiCard>
       <KpiCard icon={<BlockIcon size="small" />} label="Deployment freezes">
         <Flex alignItems="center" gap={8} flexWrap="wrap">
-          <Flex alignItems="baseline" gap={6}>
+          <Flex alignItems="baseline" gap={8}>
             <Big tone={active ? "critical" : "neutral"}>{active}</Big>
             <Text style={{ color: Colors.Text.Neutral.Subdued }}>active</Text>
           </Flex>
@@ -224,7 +225,7 @@ export const BurnChips = ({
   burns: { label: string; burn?: number }[];
   loading?: boolean;
 }) => (
-  <Flex alignItems="center" gap={6} flexWrap="wrap">
+  <Flex alignItems="center" gap={8} flexWrap="wrap">
     <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
       Burn rate
     </Text>
@@ -287,16 +288,16 @@ export const BudgetRanking = ({
         padding: 16,
         display: "flex",
         flexDirection: "column",
-        gap: 10,
+        gap: 12,
         minWidth: 0,
       }}
     >
-      <Flex alignItems="center" gap={6}>
+      <Flex alignItems="center" gap={8} style={{ minHeight: 32 }}>
         <ToplistIcon />
         <Heading level={5}>Who consumed the most budget</Heading>
       </Flex>
       {ranked.length === 0 && <Text textStyle="small">No evaluated SLO.</Text>}
-      <Flex flexDirection="column" gap={4}>
+      <Flex flexDirection="column" gap={8}>
         {ranked.map((s, i) => {
           const consumed = consumedOf(s) ?? 0;
           const tone = consumedTone(consumed);
@@ -313,17 +314,17 @@ export const BudgetRanking = ({
                 cursor: "pointer",
                 font: "inherit",
                 color: "inherit",
-                padding: "8px 10px",
+                padding: 12,
                 display: "flex",
                 flexDirection: "column",
-                gap: 4,
+                gap: 8,
                 border: `1px solid ${selected ? Colors.Border.Primary.Accent : "transparent"}`,
               }}
             >
-              <Flex alignItems="center" gap={8} style={{ minWidth: 0 }}>
+              <Flex alignItems="flex-start" gap={8} style={{ minWidth: 0 }}>
                 <Text
                   textStyle="small"
-                  style={{ color: Colors.Text.Neutral.Subdued, width: 14 }}
+                  style={{ color: Colors.Text.Neutral.Subdued, width: 16, flexShrink: 0, lineHeight: "20px", fontVariantNumeric: "tabular-nums" }}
                 >
                   {i + 1}
                 </Text>
@@ -331,16 +332,17 @@ export const BudgetRanking = ({
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
+                    lineHeight: "20px",
+                    overflowWrap: "anywhere",
                   }}
                 >
                   {s.name}
                 </Strong>
-                <FreezeChip freeze={s.freeze} />
+                <span style={{ flexShrink: 0, display: "flex" }}>
+                  <FreezeChip freeze={s.freeze} />
+                </span>
                 <Text
-                  style={{ fontWeight: 600, color: toneText(tone) }}
+                  style={{ fontWeight: 600, color: toneText(tone), flexShrink: 0, lineHeight: "20px", fontVariantNumeric: "tabular-nums" }}
                 >{`${Math.round(consumed)}%`}</Text>
               </Flex>
               <ProgressBar
@@ -566,7 +568,7 @@ export const freezeColumns: DataTableColumnDef<FreezeRow>[] = [
     minWidth: 220,
     cell: ({ rowData }) => (
       <DataTable.DefaultCell>
-        <Flex alignItems="center" gap={6}>
+        <Flex alignItems="center" gap={8}>
           {rowData.decision.who && (
             <Avatar
               size="small"

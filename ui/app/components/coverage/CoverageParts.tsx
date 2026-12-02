@@ -65,8 +65,8 @@ export const CoverageHeader = ({ coverage, matrix, loading }: { coverage?: Cover
   const checks = coverage?.items ?? [];
   const passing = checks.filter((i) => i.covered).length;
   return (
-    <Surface style={{ padding: "16px 20px" }}>
-      <Flex justifyContent="space-between" alignItems="center" gap={20} flexWrap="wrap">
+    <Surface style={{ padding: 16 }}>
+      <Flex justifyContent="space-between" alignItems="center" gap={24} flexWrap="wrap">
         <Flex alignItems="center" gap={16} flexWrap="wrap">
           <ProgressCircle value={loading ? "indeterminate" : (score ?? 0)} color={scoreTone(score) === "neutral" ? "primary" : scoreTone(score)} aria-label={`Coverage score ${score ?? "unknown"}%`} />
           <Flex flexDirection="column" gap={0}>
@@ -74,7 +74,7 @@ export const CoverageHeader = ({ coverage, matrix, loading }: { coverage?: Cover
               Observability coverage
             </Text>
             <Flex alignItems="baseline" gap={12} flexWrap="wrap">
-              <Text style={{ fontSize: 48, lineHeight: "54px", fontWeight: 600, color: toneText(scoreTone(score)) }}>{score === undefined ? "—" : `${score}%`}</Text>
+              <Text style={{ fontSize: 48, lineHeight: "56px", fontWeight: 600, fontVariantNumeric: "tabular-nums", color: toneText(scoreTone(score)) }}>{score === undefined ? "—" : `${score}%`}</Text>
               <Text style={{ color: Colors.Text.Neutral.Subdued, maxWidth: 260 }}>
                 {checks.length ? `${passing} of ${checks.length} Coverage Agent checks pass` : "No Coverage Agent scan yet"}
               </Text>
@@ -92,8 +92,8 @@ export const CoverageHeader = ({ coverage, matrix, loading }: { coverage?: Cover
             {stats.unassessed > 0 && <Chip size="condensed">{`? ${stats.unassessed} not assessed`}</Chip>}
           </Flex>
         </Flex>
-        <Flex flexDirection="column" alignItems="flex-end" gap={6}>
-          <Flex alignItems="center" gap={6}>
+        <Flex flexDirection="column" alignItems="flex-end" gap={8}>
+          <Flex alignItems="center" gap={8}>
             <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
               Scope
             </Text>
@@ -114,7 +114,8 @@ export const CoverageHeader = ({ coverage, matrix, loading }: { coverage?: Cover
 
 const CELL: Record<CellState, { symbol: string; text: string; bg: string; border: string; color: string }> = {
   active: { symbol: "✓", text: "", bg: Colors.Background.Container.Success.Default, border: "transparent", color: Colors.Text.Success.Default },
-  partial: { symbol: "◐", text: "partial", bg: Colors.Background.Container.Warning.Default, border: "transparent", color: Colors.Text.Warning.Default },
+  // Only gaps carry a word: it is the state the eye must find, and it fits the narrowest cell at 1280 px.
+  partial: { symbol: "◐", text: "", bg: Colors.Background.Container.Warning.Default, border: "transparent", color: Colors.Text.Warning.Default },
   gap: { symbol: "✕", text: "gap", bg: Colors.Background.Container.Critical.Default, border: Colors.Border.Critical.Accent, color: Colors.Text.Critical.Default },
   na: { symbol: "—", text: "", bg: Colors.Background.Container.Neutral.Subdued, border: "transparent", color: Colors.Text.Neutral.Subdued },
   unassessed: { symbol: "?", text: "", bg: "transparent", border: Colors.Border.Neutral.Default, color: Colors.Text.Neutral.Subdued },
@@ -130,7 +131,9 @@ const Cell = ({ state, label }: { state: CellState; label: string }) => {
         role="img"
         aria-label={`${label}: ${CELL_LABEL[state]}`}
         style={{
-          height: 40,
+          height: "100%",
+          minHeight: 44,
+          padding: "0 4px",
           borderRadius: 6,
           background: c.bg,
           border: `1px ${state === "unassessed" ? "dashed" : "solid"} ${c.border}`,
@@ -138,10 +141,12 @@ const Cell = ({ state, label }: { state: CellState; label: string }) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: 6,
-          fontSize: 13,
+          gap: 8,
+          fontSize: 12,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
           fontWeight: state === "gap" ? 600 : 400,
-          fontFamily: state === "active" || state === "na" ? undefined : "monospace",
+          fontFamily: state === "gap" ? "monospace" : undefined,
           minWidth: 0,
         }}
       >
@@ -156,9 +161,9 @@ const LEGEND: CellState[] = ["active", "partial", "gap", "na", "unassessed"];
 
 export const CoverageMatrixView = ({ matrix, loading, error }: { matrix: CoverageMatrix; loading?: boolean; error?: string }) => {
   const stats = matrixStats(matrix);
-  const cols = `minmax(180px, 1.6fr) repeat(${CAPABILITIES.length}, minmax(64px, 1fr))`;
+  const cols = `minmax(240px, 1.2fr) repeat(${CAPABILITIES.length}, minmax(60px, 1fr))`;
   return (
-    <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
+    <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <Flex justifyContent="space-between" alignItems="center" gap={8} flexWrap="wrap">
         <Heading level={5}>What runs × what Dynatrace monitors</Heading>
         <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
@@ -166,12 +171,12 @@ export const CoverageMatrixView = ({ matrix, loading, error }: { matrix: Coverag
         </Text>
       </Flex>
       <div style={{ overflowX: "auto" }}>
-        <div style={{ display: "grid", gridTemplateColumns: cols, gap: 6, alignItems: "stretch", minWidth: 640 }}>
+        <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8, alignItems: "stretch", minWidth: 716 }}>
           <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, alignSelf: "end" }}>
             Entity · technology
           </Text>
           {CAPABILITIES.map((c) => (
-            <Flex key={c.id} flexDirection="column" alignItems="center" gap={2} style={{ color: Colors.Text.Neutral.Subdued, textAlign: "center" }}>
+            <Flex key={c.id} flexDirection="column" alignItems="center" gap={4} style={{ color: Colors.Text.Neutral.Subdued, textAlign: "center" }}>
               {CAP_ICON[c.id]}
               <Text textStyle="small" style={{ lineHeight: "14px" }}>
                 {c.label}
@@ -185,7 +190,7 @@ export const CoverageMatrixView = ({ matrix, loading, error }: { matrix: Coverag
               <React.Fragment key={r.id}>
                 <Surface
                   style={{
-                    padding: "6px 10px",
+                    padding: "8px 12px",
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
@@ -193,14 +198,16 @@ export const CoverageMatrixView = ({ matrix, loading, error }: { matrix: Coverag
                     borderLeft: `3px solid ${worst ? Colors.Border.Critical.Accent : "transparent"}`,
                   }}
                 >
-                  <span style={{ color: Colors.Icon.Neutral.Subdued, display: "flex" }}>{KIND_ICON[r.kind]}</span>
+                  <span style={{ color: Colors.Icon.Neutral.Subdued, display: "flex", alignSelf: "flex-start", marginTop: 2 }}>{KIND_ICON[r.kind]}</span>
                   <Flex flexDirection="column" gap={0} style={{ flex: 1, minWidth: 0 }}>
-                    <Strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</Strong>
-                    <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <Flex alignItems="baseline" justifyContent="space-between" gap={8}>
+                      <Strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{r.name}</Strong>
+                      <Text style={{ fontWeight: 600, flexShrink: 0, fontVariantNumeric: "tabular-nums", color: toneText(scoreTone(s)) }}>{s === undefined ? "—" : `${s}%`}</Text>
+                    </Flex>
+                    <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued, overflowWrap: "anywhere" }}>
                       {r.tech}
                     </Text>
                   </Flex>
-                  <Text style={{ fontWeight: 600, color: toneText(scoreTone(s)) }}>{s === undefined ? "—" : `${s}%`}</Text>
                 </Surface>
                 {CAPABILITIES.map((c) => (
                   <Cell key={c.id} state={r.cells[c.id]} label={`${r.name} · ${c.label}`} />
@@ -260,14 +267,14 @@ export const LensCoverage = ({ matrix }: { matrix: CoverageMatrix }) => (
     {lensScores(matrix).map((l) => (
       <Flex key={l.lens} flexDirection="column" gap={4}>
         <Flex justifyContent="space-between" alignItems="center">
-          <Flex alignItems="center" gap={6}>
+          <Flex alignItems="center" gap={8}>
             {LENS_META[l.lens].icon}
             <Strong>{l.lens}</Strong>
             <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
               {`· ${LENS_META[l.lens].sub}`}
             </Text>
           </Flex>
-          <Text style={{ fontWeight: 600, color: toneText(scoreTone(l.score)) }}>{l.score === undefined ? "not assessed" : `${l.score}%`}</Text>
+          <Text style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums", color: toneText(scoreTone(l.score)) }}>{l.score === undefined ? "not assessed" : `${l.score}%`}</Text>
         </Flex>
         <ProgressBar
           value={l.score ?? 0}
@@ -296,20 +303,20 @@ const KIND_TEXT: Record<CoverageItem["kind"], string> = {
   ownership: "Ownership",
 };
 
-
 export const Recommendations = ({ items }: { items: CoverageItem[] }) => {
   const recs = items.filter((i) => !i.covered && i.recommendation);
   const [open, setOpen] = useState(0);
   return (
     <Flex flexDirection="column" gap={12} style={{ minWidth: 0 }}>
-      <Flex alignItems="baseline" gap={6} flexWrap="wrap">
+      {/* Same top inset as the matrix card, so both titles sit on one line. */}
+      <Flex alignItems="baseline" gap={8} flexWrap="wrap" style={{ paddingTop: 16 }}>
         <Heading level={5}>Coverage Agent recommendations</Heading>
         <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
           the agent recommends (L1), people enable
         </Text>
       </Flex>
       {recs.length === 0 && (
-        <Surface style={{ padding: 14 }}>
+        <Surface style={{ padding: 16 }}>
           <Text textStyle="small">No open gap: every Coverage Agent check passes.</Text>
         </Surface>
       )}
@@ -327,7 +334,7 @@ export const Recommendations = ({ items }: { items: CoverageItem[] }) => {
               cursor: "pointer",
               font: "inherit",
               color: "inherit",
-              padding: 14,
+              padding: 16,
               display: "flex",
               flexDirection: "column",
               gap: 8,
@@ -352,11 +359,15 @@ export const Recommendations = ({ items }: { items: CoverageItem[] }) => {
                 {i + 1}
               </span>
               <Strong style={{ flex: 1, fontSize: expanded ? 16 : undefined, lineHeight: expanded ? "22px" : undefined }}>{r.recommendation}</Strong>
-              {!expanded && <LevelChip level={r.level} />}
+              {!expanded && (
+                <span style={{ flexShrink: 0, display: "flex" }}>
+                  <LevelChip level={r.level} />
+                </span>
+              )}
             </Flex>
             {expanded ? (
               <>
-                <Flex gap={6} flexWrap="wrap">
+                <Flex gap={8} flexWrap="wrap">
                   <Chip size="condensed" color="critical">
                     <Chip.Prefix>
                       <XmarkIcon />
@@ -370,7 +381,7 @@ export const Recommendations = ({ items }: { items: CoverageItem[] }) => {
                     <span style={{ color: Colors.Icon.Neutral.Subdued, display: "flex", marginTop: 2 }}>
                       <InformationIcon size="small" />
                     </span>
-                    <Flex flexDirection="column" gap={2}>
+                    <Flex flexDirection="column" gap={4}>
                       <Text textStyle="small" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600, color: Colors.Text.Neutral.Subdued }}>
                         Why
                       </Text>
@@ -378,8 +389,11 @@ export const Recommendations = ({ items }: { items: CoverageItem[] }) => {
                     </Flex>
                   </Flex>
                 )}
-                <Flex alignItems="center" gap={8} style={{ borderTop: `1px solid ${Colors.Border.Neutral.Default}`, paddingTop: 8 }}>
-                  <LevelChip level={r.level} long />
+                <div aria-hidden style={{ height: 1, background: Colors.Border.Neutral.Default }} />
+                <Flex alignItems="center" gap={8}>
+                  <span style={{ flexShrink: 0, display: "flex" }}>
+                    <LevelChip level={r.level} long />
+                  </span>
                   <Text textStyle="small" style={{ color: Colors.Text.Neutral.Subdued }}>
                     Enabling it is a change people make in Dynatrace; ACC does not switch monitoring on.
                   </Text>
