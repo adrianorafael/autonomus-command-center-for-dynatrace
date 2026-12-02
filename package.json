@@ -1,6 +1,6 @@
 {
   "name": "autonomous-command-center",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Autonomous NOC command center for Dynatrace: agents (Workflows + Dynatrace Intelligence) run incidents, humans approve",
   "scripts": {
     "build": "dt-app build",

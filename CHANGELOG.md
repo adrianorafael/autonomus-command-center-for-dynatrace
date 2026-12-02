@@ -3,6 +3,20 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.4.1] - 2026-12-02
+
+### Added
+- The in-app Help is available in English, Português (BR) and Español: a language selector, `?lang=` links, and the
+  reader's choice remembered in the browser (never the browser language). UI names and diagrams stay in English.
+
+### Fixed
+- Table cells use `DataTable.DefaultCell`, so chips, dates and durations get the table's padding and vertical alignment.
+- Spacing and alignment across every screen: card padding 16, inner boxes 12, nothing closer than 8 px to a border,
+  meta text centred with its title, chips that carry meaning (levels, status, ITSM) never truncated, tabular numbers.
+- All times use the 24 h clock, so "PM" no longer wraps onto its own line.
+- Mission Control, Incident, Approvals, SLOs, Coverage, Governance, Post-mortem, Agents and Settings fit 1280 px
+  without horizontal overflow (Settings' integrations rail moves below the policy matrix under 1600 px).
+
 ## [0.4.0] - 2026-12-02
 
 ### Changed
