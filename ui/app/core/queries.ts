@@ -36,3 +36,16 @@ export function problemStatusQuery(ids: string[]): string | undefined {
 | dedup event.id, sort: {timestamp desc}
 | fields event.id, event.status, event.end`;
 }
+
+/**
+ * Q6 · Mission Control lens cards: Dynatrace problems of the last 24 h per lens (NOC/SOC/BOC), total and still open.
+ * The lens rule mirrors commander.lensOf. Validated on the trial tenant 2026-12-02: ~20 MB scanned, rows
+ * { lens: "NOC" | "SOC" | "BOC", total: "1164", open: "23" } (longs as strings). Refreshed every 5 minutes.
+ */
+export const Q_LENS_24H = `fetch dt.davis.problems, from: now()-24h
+| filter dt.davis.is_duplicate == false
+| summarize {status = takeLast(event.status), category = takeLast(event.category), name = takeLast(event.name)}, by:{event.id}
+| fieldsAdd t = lower(concat(name, " ", category))
+| fieldsAdd lens = if(contains(t, "attack") or contains(t, "vulnerab") or contains(t, "threat") or contains(t, "intrusion") or contains(t, "security") or contains(t, "malware") or contains(t, "exploit"), "SOC",
+    else: if(contains(t, "order") or contains(t, "checkout") or contains(t, "payment") or contains(t, "revenue") or contains(t, "conversion") or contains(t, "cart") or contains(t, "bizevent"), "BOC", else: "NOC"))
+| summarize {total = count(), open = countIf(status != "CLOSED")}, by:{lens}`;

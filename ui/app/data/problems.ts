@@ -6,7 +6,7 @@
  */
 import { useDql } from "@dynatrace-sdk/react-hooks";
 import { convertQueryResultToTimeseries, type Timeseries } from "@dynatrace/strato-components/charts";
-import { Q_ACTIVE_PROBLEMS, Q_PROBLEM_TREND } from "../core/queries";
+import { Q_ACTIVE_PROBLEMS, Q_LENS_24H, Q_PROBLEM_TREND } from "../core/queries";
 
 export interface LiveProblem {
   id: string;
@@ -70,4 +70,27 @@ export function useProblemTrend(offline: boolean) {
     series = [];
   }
   return { series, loading: r.isLoading, error: r.error?.message };
+}
+
+export interface LensProblems {
+  total: number;
+  open: number;
+}
+
+/** Problems of the last 24 h per lens (Q6), refreshed every 5 minutes while visible. Offline: fixed demo numbers. */
+export function useLensProblems(offline: boolean) {
+  const r = useDql(Q_LENS_24H, { enabled: !offline, refetchInterval: 300_000, runInBackground: false });
+  const out: Record<"NOC" | "SOC" | "BOC", LensProblems> = { NOC: { total: 0, open: 0 }, SOC: { total: 0, open: 0 }, BOC: { total: 0, open: 0 } };
+  if (offline) {
+    out.NOC = { total: 74, open: 3 };
+    out.SOC = { total: 9, open: 1 };
+    out.BOC = { total: 12, open: 1 };
+    return { lenses: out, loading: false, error: undefined as string | undefined };
+  }
+  for (const x of r.data?.records ?? []) {
+    const rec = (x ?? {}) as Record<string, unknown>;
+    const lens = str(rec["lens"]) as keyof typeof out;
+    if (lens in out) out[lens] = { total: Number(rec["total"] ?? 0), open: Number(rec["open"] ?? 0) };
+  }
+  return { lenses: out, loading: r.isLoading, error: r.error?.message };
 }
