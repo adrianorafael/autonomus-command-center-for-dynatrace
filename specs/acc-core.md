@@ -101,6 +101,17 @@ Q4 — business event providers (Coverage Agent):
 | Fields confirmed | ✅ | ✅ (`timeframe`, `interval`, `opened[]`) | ✅ (`type`, `n`) | ✅ (`providers`) |
 | `scannedBytes` per run | 6.6 MB | 10.2 MB | 0 | 3.9 MB |
 
+Q5 — status of the problems behind open ACC incidents (Governance Agent; ids validated against `^[A-Za-z0-9_-]{1,64}$`, max 50):
+
+```
+fetch dt.davis.problems, from: now()-7d
+| filter in(event.id, array("P-…", …))
+| dedup event.id, sort: {timestamp desc}
+| fields event.id, event.status, event.end
+```
+
+Executed 2026-12-02: 2 records, `event.status` CLOSED with `event.end`, 3.1 MB scanned.
+
 `dt.entity.*` and `fetch smartscape.nodes` were rejected by the tenant; `smartscapeNodes "*"` is the working form.
 
 ### SLOs

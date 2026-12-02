@@ -8,7 +8,8 @@ import { evaluateCoverage } from "./coverage";
 import { requestAction } from "./gateway";
 import type { SloStatus } from "./model";
 import { draftPostmortem } from "./postmortem";
-import { Q_BIZEVENT_PROVIDERS, Q_NODE_COUNTS } from "./queries";
+import { problemStatusQuery, Q_BIZEVENT_PROVIDERS, Q_NODE_COUNTS } from "./queries";
+import { advance } from "./commander";
 import { runQuery } from "./grail";
 import { riskOf, shouldProposeFreeze, toStatus } from "./slo";
 import { AccStore } from "./store";
@@ -98,7 +99,22 @@ export async function syncGovernance(store: AccStore) {
       }
     }
   }
-  return { created };
+  // Resolve incidents whose Dynatrace problem closed (demo incidents have no real problem and are skipped).
+  let resolved = 0;
+  const open = (await store.listIncidents()).filter((i) => !i.demo && i.problemId && i.status !== "resolved" && i.status !== "closed");
+  const q = problemStatusQuery(open.map((i) => i.problemId as string));
+  if (q) {
+    const rows = await runQuery(q);
+    const closed = new Set(rows.filter((r) => r["event.status"] === "CLOSED").map((r) => String(r["event.id"])));
+    for (const inc of open) {
+      if (!inc.problemId || !closed.has(inc.problemId)) continue;
+      const done = advance(inc, "resolved", "governance-agent", "Dynatrace closed the problem; the ITSM incident is resolved with it.");
+      done.agents = done.agents.map((x) => (x.state === "working" || x.state === "waiting" ? { ...x, state: "done" } : x));
+      await store.saveIncident(done);
+      resolved++;
+    }
+  }
+  return { created, resolved };
 }
 
 /** Finds the oldest resolved incident without a post-mortem, saves a structural draft and returns its journal as context. */

@@ -57,13 +57,22 @@ describe("action gateway", () => {
     expect(a.status).toBe("approved");
     expect(a.execution?.ok).toBe(true);
     const after = await store.getIncident(inc.id);
-    expect(after?.journal.map((e) => e.kind)).toEqual(["signal", "agent", "approval", "decision", "action"]);
+    expect(after?.journal.map((e) => e.kind)).toEqual(["signal", "agent", "approval", "decision", "action", "agent"]);
+    expect(after?.status).toBe("monitoring");
   });
   it("refuses to decide twice or after expiry", async () => {
     const store = new AccStore(new MemoryKV());
     const out = await requestAction(store, req(), undefined, new Date(Date.now() - 2 * 3600_000));
     if (out.outcome !== "approval-requested") throw new Error("expected approval");
     await expect(decideApproval(store, out.approval.id, "approved", "x")).rejects.toThrow(/expired/);
+  });
+});
+
+describe("problem status query", () => {
+  it("drops ids that are not plain identifiers", async () => {
+    const { problemStatusQuery } = await import("../queries");
+    expect(problemStatusQuery(['P-1"); fetch logs //'])).toBeUndefined();
+    expect(problemStatusQuery(["P-261202179"])).toContain('array("P-261202179")');
   });
 });
 

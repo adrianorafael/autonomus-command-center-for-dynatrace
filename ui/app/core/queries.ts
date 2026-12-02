@@ -26,3 +26,13 @@ export const Q_NODE_COUNTS = `smartscapeNodes "*"
 /** Q4 Coverage Agent: distinct business event providers in the last 24 h. */
 export const Q_BIZEVENT_PROVIDERS = `fetch bizevents, from: now()-24h
 | summarize providers = countDistinct(event.provider)`;
+
+/** Q5 Governance Agent: current status of the problems behind open ACC incidents (ids validated, see problemStatusQuery). */
+export function problemStatusQuery(ids: string[]): string | undefined {
+  const safe = ids.filter((id) => /^[A-Za-z0-9_-]{1,64}$/.test(id)).slice(0, 50);
+  if (!safe.length) return undefined;
+  return `fetch dt.davis.problems, from: now()-7d
+| filter in(event.id, array(${safe.map((id) => `"${id}"`).join(", ")}))
+| dedup event.id, sort: {timestamp desc}
+| fields event.id, event.status, event.end`;
+}

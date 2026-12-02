@@ -3,6 +3,14 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.3.0] - 2026-12-02
+
+### Added
+- Incident lifecycle: an executed mitigation (flag off, rollback, restart, scale) moves its incident to
+  *monitoring recovery*; an approved freeze marks the SLO as frozen, an unfreeze lifts it.
+- The Governance Agent resolves ACC incidents whose Dynatrace problem closed, which hands them to the Post-mortem
+  Agent. **Cost:** one extra DQL per governance run while real incidents are open (~3 MB on the trial tenant).
+
 ## [0.2.2] - 2026-12-02
 
 ### Added

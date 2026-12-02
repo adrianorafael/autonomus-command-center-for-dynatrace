@@ -17,7 +17,7 @@ Dynatrace Intelligence and the Strato design system, following [developer.dynatr
 > Deciding to download and install it in your environment is **at the user's own risk**. You are equally free to
 > improve and expand its features.
 
-**Version 0.2.2 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
+**Version 0.3.0 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
 audit are real, the final effect on the target system is not. ITSM records are placeholders until a connection is
 configured.
 
@@ -156,6 +156,7 @@ explanation. Freezes are only proposed; the application owner approves.
 
 ### Governance
 ITSM references per incident (incident, problem, changes) and sync health; the rules the Governance Agent follows.
+The agent also resolves an ACC incident when Dynatrace closes its problem, which hands it to the Post-mortem Agent.
 
 ### Post-mortems
 Blameless drafts: summary from Dynatrace Intelligence, timeline, cause and factors, what went well/wrong/lucky,
@@ -199,7 +200,7 @@ Generated from `docs/help/*.md`, the same text as this README and the project pa
 | **Timeframe** | Q1 reads 2 h, Q2 reads 6 h of problems | Fixed |
 | **Concurrent users / tabs** | Multiplies linearly | Each tab polls independently |
 | **Major incidents** | One `run-agent` + two `prompt-generative-ai` each | AI Units |
-| **Agent schedules** | SLO every 30 min, Governance every 5 min, Post-mortem hourly, Coverage daily | AI Units only when there is something to explain |
+| **Agent schedules** | SLO every 30 min, Governance every 5 min, Post-mortem hourly, Coverage daily | AI Units only when there is something to explain; Governance runs one problem-status DQL (~3 MB) while real incidents are open |
 
 ```
 GB/month ≈ GB_per_refresh × refreshes_per_hour × hours_per_day × days × concurrent_viewers

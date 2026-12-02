@@ -91,6 +91,7 @@ export async function requestAction(
   // L3: audit first, then execute, then inform.
   await journal(entry({ kind: "action", actor: "action-gateway", level: "L3", text: `Executing: ${label} on ${req.target}.` }, now));
   const result = await execute(req);
+  if (result.ok) await applyEffects(store, req, String(req.requestedBy), now);
   await journal(
     entry({ kind: "action", actor: "action-gateway", level: "L3", text: result.ok ? `Done: ${result.message}` : `Failed: ${result.message}` }),
   );
@@ -144,7 +145,33 @@ export async function decideApproval(
     );
   }
   await store.saveApproval(a);
+  if (decision === "approved" && a.execution?.ok) await applyEffects(store, a.request, decidedBy, now);
   return a;
+}
+
+/**
+ * Bookkeeping after an action ran: a mitigation moves its incident to "monitoring" and marks the remediation
+ * agent done; a freeze or unfreeze updates the SLO snapshot. Pure state, no external call.
+ */
+export async function applyEffects(store: AccStore, req: ActionRequest, actor: string, now = new Date()): Promise<void> {
+  const mitigations = new Set(["feature-flag-off", "rollback-deployment", "restart-workload", "scale-workload"]);
+  if (req.incidentId && mitigations.has(req.action)) {
+    const inc = await store.getIncident(req.incidentId);
+    if (inc && (inc.status === "declared" || inc.status === "investigating" || inc.status === "mitigating")) {
+      inc.status = "monitoring";
+      inc.mitigatedAt = inc.mitigatedAt ?? now.toISOString();
+      inc.agents = inc.agents.map((x) => (x.id === "remediation-agent" ? { ...x, state: "done", note: "Mitigation executed" } : x));
+      inc.journal.push(entry({ kind: "agent", actor: "incident-commander", text: `Status → monitoring recovery after “${ACTION_LABELS[req.action]}” approved by ${actor}.` }, now));
+      await store.saveIncident(inc);
+    }
+  }
+  if (req.action === "freeze-deployments" || req.action === "unfreeze-deployments") {
+    const snap = await store.getSloSnapshot();
+    if (snap) {
+      const freeze = req.action === "freeze-deployments" ? "active" : "none";
+      await store.saveSloSnapshot({ ...snap, slos: snap.slos.map((x) => (x.name === req.target || x.id === req.target ? { ...x, freeze } : x)) });
+    }
+  }
 }
 
 /** Marks pending approvals past their deadline as expired. Returns how many changed. */
