@@ -1,0 +1,161 @@
+/**
+ * Action Gateway service: the single exit for side-effecting actions.
+ *
+ * Every request is decided by policy (policy.ts), written to the incident journal BEFORE anything
+ * runs (audit first), and then recorded, sent for approval, or executed. In this version the
+ * executor is simulated: the whole policy, approval, journal and audit path is real, only the final
+ * effect on the target system is not. See specs/acc-core.md § Action Gateway.
+ */
+import type {
+  ActionRequest,
+  Approval,
+  ExecutionResult,
+  GatewayOutcome,
+  JournalEntry,
+} from "./model";
+import { ACTION_LABELS, decide, ruleFor } from "./policy";
+import { AccStore, newId } from "./store";
+
+export type Executor = (req: ActionRequest) => Promise<ExecutionResult>;
+
+/** Simulated executor: no external call. ITSM numbers are deterministic placeholders marked as simulated. */
+export const simulatedExecutor: Executor = async (req) => ({
+  executor: "simulated",
+  ok: true,
+  message: `${ACTION_LABELS[req.action]} on ${req.target} (simulated executor: no change was made to the target system).`,
+  at: new Date().toISOString(),
+  verification: "pending",
+});
+
+const entry = (e: Omit<JournalEntry, "id" | "at">, at = new Date()): JournalEntry => ({
+  id: newId("j", at),
+  at: at.toISOString(),
+  ...e,
+});
+
+export async function requestAction(
+  store: AccStore,
+  req: ActionRequest,
+  execute: Executor = simulatedExecutor,
+  now = new Date(),
+): Promise<GatewayOutcome> {
+  const config = await store.getConfig();
+  const d = decide(config, req);
+  const label = ACTION_LABELS[req.action] ?? req.action;
+  const journal = (e: JournalEntry) => (req.incidentId ? store.appendJournal(req.incidentId, [e]) : Promise.resolve(undefined));
+
+  if (d.effective === "block") {
+    await journal(entry({ kind: "action", actor: "action-gateway", text: `Blocked: ${label}. ${d.why}` }, now));
+    return { outcome: "blocked", reason: d.why };
+  }
+
+  if (d.effective === "record") {
+    const e = entry(
+      { kind: "agent", actor: String(req.requestedBy), level: d.level, text: `Recommends: ${label} on ${req.target}. ${req.reason}` },
+      now,
+    );
+    await journal(e);
+    return { outcome: "recorded", level: d.level as "L0" | "L1", entry: e };
+  }
+
+  if (d.effective === "approve") {
+    const r = ruleFor(config, req.action);
+    const approval: Approval = {
+      id: newId("APR", now),
+      incidentId: req.incidentId,
+      request: req,
+      level: "L2",
+      risk: r.risk,
+      approverRole: r.approverRole === "—" ? "Operations lead" : r.approverRole,
+      channel: config.approvalChannel,
+      requestedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + config.approvalTimeoutMinutes * 60_000).toISOString(),
+      status: "pending",
+    };
+    await store.saveApproval(approval);
+    await journal(
+      entry(
+        {
+          kind: "approval",
+          actor: "action-gateway",
+          level: "L2",
+          ref: approval.id,
+          text: `Approval requested from ${approval.approverRole}: ${label} on ${req.target}. ${d.why}`,
+        },
+        now,
+      ),
+    );
+    return { outcome: "approval-requested", level: "L2", approval };
+  }
+
+  // L3: audit first, then execute, then inform.
+  await journal(entry({ kind: "action", actor: "action-gateway", level: "L3", text: `Executing: ${label} on ${req.target}.` }, now));
+  const result = await execute(req);
+  await journal(
+    entry({ kind: "action", actor: "action-gateway", level: "L3", text: result.ok ? `Done: ${result.message}` : `Failed: ${result.message}` }),
+  );
+  return { outcome: "executed", level: "L3", result };
+}
+
+export async function decideApproval(
+  store: AccStore,
+  approvalId: string,
+  decision: "approved" | "rejected",
+  decidedBy: string,
+  comment = "",
+  execute: Executor = simulatedExecutor,
+  now = new Date(),
+): Promise<Approval> {
+  const a = await store.getApproval(approvalId);
+  if (!a) throw new Error(`Approval ${approvalId} not found`);
+  if (a.status !== "pending") throw new Error(`Approval ${approvalId} is already ${a.status}`);
+  if (new Date(a.expiresAt).getTime() < now.getTime()) {
+    a.status = "expired";
+    await store.saveApproval(a);
+    throw new Error(`Approval ${approvalId} expired at ${a.expiresAt}`);
+  }
+  a.status = decision;
+  a.decidedAt = now.toISOString();
+  a.decidedBy = decidedBy;
+  a.comment = comment || undefined;
+  const label = ACTION_LABELS[a.request.action] ?? a.request.action;
+  const log = (e: JournalEntry) => (a.incidentId ? store.appendJournal(a.incidentId, [e]) : Promise.resolve(undefined));
+  await log(
+    entry(
+      {
+        kind: "decision",
+        actor: decidedBy,
+        ref: a.id,
+        text: `${decision === "approved" ? "Approved" : "Rejected"}: ${label} on ${a.request.target}.${comment ? ` “${comment}”` : ""}`,
+      },
+      now,
+    ),
+  );
+  if (decision === "approved") {
+    a.execution = await execute(a.request);
+    await log(
+      entry({
+        kind: "action",
+        actor: "action-gateway",
+        level: "L2",
+        ref: a.id,
+        text: a.execution.ok ? `Done: ${a.execution.message}` : `Failed: ${a.execution.message}`,
+      }),
+    );
+  }
+  await store.saveApproval(a);
+  return a;
+}
+
+/** Marks pending approvals past their deadline as expired. Returns how many changed. */
+export async function expireApprovals(store: AccStore, now = new Date()): Promise<number> {
+  let n = 0;
+  for (const a of await store.listApprovals()) {
+    if (a.status === "pending" && new Date(a.expiresAt).getTime() < now.getTime()) {
+      a.status = "expired";
+      await store.saveApproval(a);
+      n++;
+    }
+  }
+  return n;
+}

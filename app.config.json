@@ -1,0 +1,40 @@
+{
+  "$schema": "./.dt-app/app.config.schema.json",
+  "environmentUrl": "https://YOUR-ENVIRONMENT.apps.dynatrace.com/",
+  "app": {
+    "name": "Autonomous Command Center",
+    "version": "0.2.0",
+    "description": "Autonomous NOC where Dynatrace agents run incidents and people approve",
+    "id": "my.autonomous.command.center",
+    "icon": "ui/assets/icons/acc-icon.svg",
+    "scopes": [
+      { "name": "storage:buckets:read", "comment": "Required for any Grail read" },
+      { "name": "storage:events:read", "comment": "Read dt.davis.problems for Mission Control and the Incident Commander" },
+      { "name": "storage:bizevents:read", "comment": "Coverage Agent: count business event providers" },
+      { "name": "storage:smartscape:read", "comment": "Coverage Agent: count monitored entities with smartscapeNodes" },
+      { "name": "state:app-states:read", "comment": "Read incidents, approvals, post-mortems, snapshots and the autonomy policy" },
+      { "name": "state:app-states:write", "comment": "Write the incident journal, approvals and the autonomy policy" },
+      { "name": "state:app-states:delete", "comment": "Remove demo records" },
+      { "name": "slo:slos:read", "comment": "SLO Agent and the SLO screen: list and evaluate SLOs" },
+      { "name": "automation:workflows:read", "comment": "Agent catalog: show the agent workflows and their last executions" },
+      { "name": "automation:workflows:run", "comment": "Agent catalog: run an agent workflow on demand" }
+    ],
+    "actions": [
+      {
+        "name": "record",
+        "title": "Record to ACC",
+        "description": "Writes what an ACC agent observed, concluded or decided into the incident journal."
+      },
+      {
+        "name": "request-action",
+        "title": "Request action through the ACC Action Gateway",
+        "description": "Applies the ACC autonomy policy: records, asks for approval or executes the action."
+      },
+      {
+        "name": "evaluate",
+        "title": "Run an ACC agent step",
+        "description": "SLO evaluation, coverage scan, governance sync or post-mortem draft for an ACC agent."
+      }
+    ]
+  }
+}

@@ -1,0 +1,115 @@
+/**
+ * Server-side agent steps shared by the workflow actions: SLO evaluation, coverage scan,
+ * governance sync and post-mortem context. Each returns a compact result the next workflow task
+ * (a Dynatrace Intelligence prompt) can read with result("task")[...].
+ */
+import { serviceLevelObjectivesClient, serviceLevelObjectivesEvaluationClient } from "@dynatrace-sdk/client-service-level-objectives";
+import { evaluateCoverage } from "./coverage";
+import { requestAction } from "./gateway";
+import type { SloStatus } from "./model";
+import { draftPostmortem } from "./postmortem";
+import { Q_BIZEVENT_PROVIDERS, Q_NODE_COUNTS } from "./queries";
+import { runQuery } from "./grail";
+import { riskOf, shouldProposeFreeze, toStatus } from "./slo";
+import { AccStore } from "./store";
+
+interface SloLike {
+  id?: string;
+  name?: string;
+  criteria?: { target?: number; warning?: number }[];
+  tags?: string[];
+}
+
+export async function evaluateSlos(store: AccStore) {
+  const list = await serviceLevelObjectivesClient.getSlos({});
+  const slos = (list.slos ?? []) as SloLike[];
+  const prev = await store.getSloSnapshot();
+  const out: SloStatus[] = [];
+  for (const s of slos.slice(0, 25)) {
+    if (!s.id) continue;
+    const target = s.criteria?.[0]?.target ?? 99;
+    let ev: { status?: SloStatus["status"]; value?: number; errorBudget?: number; message?: string } | undefined;
+    try {
+      let r = await serviceLevelObjectivesEvaluationClient.startSloEvaluation({ body: { id: s.id, requestTimeoutMilliseconds: 8000 } });
+      for (let i = 0; i < 5 && !r.evaluationResults && r.evaluationToken; i++) {
+        r = await serviceLevelObjectivesEvaluationClient.pollSloEvaluation({ evaluationToken: r.evaluationToken, requestTimeoutMilliseconds: 5000 });
+      }
+      ev = r.evaluationResults?.[0];
+    } catch (e) {
+      ev = { status: "ERROR", message: e instanceof Error ? e.message : String(e) };
+    }
+    const owner = s.tags?.find((t) => t.startsWith("owner:"))?.slice(6);
+    const st = toStatus({ id: s.id, name: s.name ?? s.id, target, warning: s.criteria?.[0]?.warning, owner }, ev);
+    st.freeze = prev?.source === "slo-api" ? prev.slos.find((p) => p.id === s.id)?.freeze ?? "none" : "none";
+    out.push(st);
+  }
+  const atRisk = out.filter(shouldProposeFreeze);
+  for (const s of atRisk) {
+    await requestAction(store, {
+      action: "freeze-deployments",
+      environment: "production",
+      target: s.name,
+      reason: `Error budget ${s.budgetRemainingPct ?? "?"}% left, burn rate ${s.burnRate ?? "?"}.`,
+      requestedBy: "slo-agent",
+      confidence: 0.85,
+    });
+    s.freeze = "proposed";
+  }
+  await store.saveSloSnapshot({ evaluatedAt: new Date().toISOString(), slos: out, source: "slo-api" });
+  return {
+    evaluated: out.length,
+    atRisk: atRisk.length,
+    summary: out.map((s) => `${s.name}: ${s.value ?? "n/a"}% vs target ${s.target}%, budget left ${s.budgetRemainingPct ?? "n/a"}%, burn ${s.burnRate ?? "n/a"}, risk ${riskOf(s)}`).join("\n") || "No SLO defined.",
+  };
+}
+
+export async function scanCoverage(store: AccStore) {
+  const nodes = await runQuery(Q_NODE_COUNTS);
+  const prov = await runQuery(Q_BIZEVENT_PROVIDERS);
+  const slos = await serviceLevelObjectivesClient.getSlos({});
+  const nodeCounts: Record<string, number> = {};
+  for (const r of nodes) nodeCounts[String(r.type)] = Number(r.n ?? 0);
+  const snap = evaluateCoverage({ nodeCounts, sloCount: slos.slos?.length ?? 0, bizeventProviders: Number(prov[0]?.providers ?? 0) });
+  await store.saveCoverageSnapshot(snap);
+  const gaps = snap.items.filter((i) => !i.covered);
+  return { score: snap.score, gaps: gaps.length, summary: gaps.map((g) => `${g.scope}: ${g.gap} → ${g.recommendation}`).join("\n") || "No gap found." };
+}
+
+/** Governance sync: every open incident gets an ITSM incident; resolved ones are noted. Simulated numbers when ITSM is "none" or not connected. */
+export async function syncGovernance(store: AccStore) {
+  const config = await store.getConfig();
+  let created = 0;
+  for (const inc of await store.listIncidents()) {
+    if (inc.itsm.incident || inc.status === "closed") continue;
+    const outcome = await requestAction(store, {
+      incidentId: inc.id,
+      action: "itsm-create-incident",
+      environment: inc.environment,
+      target: `${config.itsm} incident for ${inc.id}`,
+      reason: "Every ACC incident has an official ITSM record.",
+      requestedBy: "governance-agent",
+    });
+    if (outcome.outcome === "executed") {
+      const fresh = await store.getIncident(inc.id);
+      if (fresh) {
+        fresh.itsm = { ...fresh.itsm, system: config.itsm, incident: `SIM-INC-${inc.id.slice(-5)}`, lastSyncAt: new Date().toISOString() };
+        await store.saveIncident(fresh);
+        created++;
+      }
+    }
+  }
+  return { created };
+}
+
+/** Finds the oldest resolved incident without a post-mortem, saves a structural draft and returns its journal as context. */
+export async function postmortemContext(store: AccStore) {
+  const incidents = await store.listIncidents();
+  const pending = incidents.filter((i) => (i.status === "resolved" || i.status === "closed") && !i.postmortemId).reverse()[0];
+  if (!pending) return { incidentId: "", context: "" };
+  const pm = draftPostmortem(pending);
+  await store.savePostmortem(pm);
+  pending.postmortemId = pm.id;
+  await store.saveIncident(pending);
+  const context = pending.journal.map((e) => `${e.at} [${e.kind}] ${e.actor}: ${e.text}`).join("\n").slice(0, 12000);
+  return { incidentId: pending.id, postmortemId: pm.id, context };
+}
