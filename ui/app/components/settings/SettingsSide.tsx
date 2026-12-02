@@ -19,8 +19,8 @@ export type SectionId = "integrations" | "autonomy" | "incidents" | "demo";
 export const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
   { id: "integrations", label: "Integrations", icon: <ConnectorIcon /> },
   { id: "autonomy", label: "Autonomy policies", icon: <SecurityIcon /> },
-  { id: "incidents", label: "Incidents and approvals", icon: <WarningIcon /> },
-  { id: "demo", label: "Audit and demonstration mode", icon: <ViewIcon /> },
+  { id: "incidents", label: "Incident rules", icon: <WarningIcon /> },
+  { id: "demo", label: "Audit and demo mode", icon: <ViewIcon /> },
 ];
 
 const Caption = ({ children }: { children: React.ReactNode }) => (
@@ -60,7 +60,7 @@ export const SettingsNav = ({
         </Button>
       ))}
     </Flex>
-    <Surface style={{ padding: 14, marginTop: "auto", display: "flex", flexDirection: "column", gap: 8, outline: paused ? `2px solid ${Colors.Border.Warning.Accent}` : undefined, outlineOffset: -1 }}>
+    <Surface style={{ padding: 16, marginTop: 8, display: "flex", flexDirection: "column", gap: 8, outline: paused ? `2px solid ${Colors.Border.Warning.Accent}` : undefined, outlineOffset: -1 }}>
       <Flex alignItems="center" gap={8}>
         <PauseIcon />
         <Heading level={6}>Pause autonomy</Heading>
@@ -89,8 +89,8 @@ const CHANNEL_TEXT: Record<AccConfig["approvalChannel"], string> = {
 };
 
 const IntegrationRow = ({ icon, name, role, state }: { icon: React.ReactNode; name: string; role: string; state: React.ReactNode }) => (
-  <Flex gap={8} alignItems="flex-start" style={{ padding: "8px 0", borderBottom: `1px solid ${Colors.Border.Neutral.Default}` }}>
-    <span style={{ color: Colors.Text.Neutral.Subdued, marginTop: 2 }}>{icon}</span>
+  <Flex gap={12} alignItems="flex-start" style={{ padding: "12px 8px", borderBottom: `1px solid ${Colors.Border.Neutral.Default}` }}>
+    <span style={{ color: Colors.Text.Neutral.Subdued, marginTop: 2, flexShrink: 0, display: "inline-flex" }}>{icon}</span>
     <Flex flexDirection="column" gap={2} style={{ minWidth: 0, flex: 1 }}>
       <Flex justifyContent="space-between" gap={8}>
         <Text textStyle="base-emphasized">{name}</Text>
@@ -133,8 +133,10 @@ export const SettingsRail = ({ draft, saved, onEdit, row = false }: { draft: Acc
         role="Approval requests"
         state={draft.approvalChannel === "app" ? <Text textStyle="small" style={{ color: Colors.Text.Success.Default }}>built in</Text> : <NotChecked />}
       />
-      <Flex gap={8} alignItems="flex-start" style={{ paddingTop: 8, color: Colors.Text.Neutral.Subdued }}>
-        <LockIcon />
+      <Flex gap={8} alignItems="flex-start" style={{ padding: "12px 8px 0", color: Colors.Text.Neutral.Subdued }}>
+        <span style={{ flexShrink: 0, display: "inline-flex" }}>
+          <LockIcon />
+        </span>
         <Text textStyle="small">Connections are created in Dynatrace (Settings → Connections). Credentials never pass through ACC and never appear here.</Text>
       </Flex>
     </Surface>
