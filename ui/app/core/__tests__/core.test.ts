@@ -324,6 +324,30 @@ describe("concurrent writers (App State has no compare-and-set)", () => {
     expect(after?.journal.map((e) => e.kind)).toEqual(["signal", "agent", "approval", "decision", "action", "agent"]);
   });
 
+  it("recovers an approval left approved without an execution, even when the read-back lags", async () => {
+    const kv = new StaleKV();
+    const store = new AccStore(kv, { retryDelayMs: 0 });
+    const out = await requestAction(store, req());
+    if (out.outcome !== "approval-requested") throw new Error("expected approval");
+    const old = new Date(Date.now() - 3 * 60_000).toISOString();
+    // As left on a tenant by 0.3.5: our claim stored, status approved, nothing executed.
+    await store.saveApproval({ ...out.approval, status: "approved", decidedAt: old, decidedBy: "x", claim: `x@${old}#abc123` });
+    kv.armed = true;
+    let runs = 0;
+    const exec = () => {
+      runs++;
+      return Promise.resolve({ executor: "simulated" as const, ok: true, message: "ok", at: new Date().toISOString() });
+    };
+    const a = await decideApproval(store, out.approval.id, "approved", "Application owner", "", exec);
+    expect(a.execution?.ok).toBe(true);
+    expect(runs).toBe(1);
+    kv.armed = false;
+    expect((await store.getApproval(out.approval.id))?.execution?.ok).toBe(true);
+    // Recent and unexecuted: still in progress, not decidable again.
+    await store.saveApproval({ ...out.approval, status: "approved", decidedAt: new Date().toISOString(), claim: "y" });
+    await expect(decideApproval(store, out.approval.id, "approved", "z", "", exec)).rejects.toThrow(/already approved/);
+  });
+
   it("keeps sequential updates and appends when reads lag behind writes", async () => {
     const kv = new StaleKV();
     const store = new AccStore(kv, { retryDelayMs: 0 });

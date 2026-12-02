@@ -172,7 +172,7 @@ export async function decideApproval(
   a.comment = comment || undefined;
   a.claim = claim;
   await store.saveApproval(a);
-  const back = await store.readBackApproval(approvalId, claim);
+  const back = await store.readBackApproval(approvalId, claim, fresh.claim);
   const beaten = back !== "ours" && !(isClaim(back.claim) && back.claim > claim && !back.execution);
   if (beaten || !(await store.isFirstClaim(approvalId, claim, now))) {
     const cur = await store.getApproval(approvalId);

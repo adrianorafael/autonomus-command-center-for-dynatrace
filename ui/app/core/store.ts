@@ -265,7 +265,8 @@ export class AccStore {
       const current = this.hydrate(stored, rows);
       const before = new Set(current.journal.map((e) => e.id));
       const draft = structuredClone(current);
-      const next = fn(draft) ?? draft;
+      const returned = fn(draft);
+      const next: Incident = returned ? returned : draft;
       const added = next.journal.filter((e) => !before.has(e.id));
       const strip = (x: Incident) => JSON.stringify({ ...x, journal: [] });
       if (strip(next) !== strip(current)) {
@@ -324,13 +325,14 @@ export class AccStore {
   }
   /**
    * Reads the approval back after writing a decision with claim. "ours" when it shows the claim, or when it keeps
-   * showing an older version (a lagging read, retried first); otherwise the other decision that is stored now.
+   * showing the version read before the write (no claim, or priorClaim: a lagging read, retried first); otherwise
+   * the other decision that is stored now.
    */
-  async readBackApproval(id: string, claim: string): Promise<"ours" | Approval> {
+  async readBackApproval(id: string, claim: string, priorClaim?: string): Promise<"ours" | Approval> {
     for (let i = 0; i < READ_BACK_TRIES; i++) {
       const back = await this.getApproval(id);
       if (back?.claim === claim) return "ours";
-      if (back && back.claim && back.status !== "pending") return back; // a different, non-empty claim
+      if (back && back.claim && back.claim !== priorClaim && back.status !== "pending") return back; // a new, different claim
       await this.pause();
     }
     return "ours";
