@@ -132,11 +132,11 @@ export const PostmortemDoc = () => {
             </Subtle>
           </Flex>
           <nav aria-label="Post-mortem sections">
-            <Flex flexDirection="column" gap={2}>
+            <Flex flexDirection="column" gap={2} alignItems="flex-start">
               {SECTIONS.map((s) => {
                 const count = s.id === "pm-actions" ? pm.actions.length : s.id === "pm-bizevents" ? pm.suggestedBizevents.length : undefined;
                 return (
-                  <Button key={s.id} size="condensed" variant="default" width="full" onClick={() => scrollToSection(s.id)} style={{ justifyContent: "flex-start" }}>
+                  <Button key={s.id} size="condensed" variant="default" onClick={() => scrollToSection(s.id)}>
                     <Button.Prefix>{s.icon}</Button.Prefix>
                     {count !== undefined ? `${s.label} · ${count}` : s.label}
                   </Button>

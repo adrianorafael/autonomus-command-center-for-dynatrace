@@ -85,7 +85,7 @@ export const NumberedList = ({ items }: { items: string[] }) => (
             fontSize: 11,
             fontWeight: 600,
             background: Colors.Background.Container.Neutral.Accent,
-            color: Colors.Text.Neutral.Default,
+            color: Colors.Text.Neutral.OnAccent.Default,
           }}
         >
           {i + 1}

@@ -129,6 +129,25 @@ fetch dt.davis.problems, from: now()-7d
 
 Executed 2026-12-02: 2 records, `event.status` CLOSED with `event.end`, 3.1 MB scanned.
 
+Q6 — problems of the last 24 h per lens (Mission Control lens cards, every 5 min while visible; replaces Q1 and Q2
+on that screen since 0.4.0; the lens rule mirrors `commander.lensOf`):
+
+```
+fetch dt.davis.problems, from: now()-24h
+| filter dt.davis.is_duplicate == false
+| summarize {status = takeLast(event.status), category = takeLast(event.category), name = takeLast(event.name)}, by:{event.id}
+| fieldsAdd t = lower(concat(name, " ", category))
+| fieldsAdd lens = if(<security words>, "SOC", else: if(<business words>, "BOC", else: "NOC"))
+| summarize {total = count(), open = countIf(status != "CLOSED")}, by:{lens}
+```
+
+Executed 2026-12-02: rows `{lens: "NOC", total: "1164", open: "23"}`, `{lens: "BOC", total: "435", open: "9"}` (longs as
+strings; a lens with no problem returns no row), 20.4 MB scanned.
+
+Coverage screen entities (once per visit): `smartscapeNodes "*" | filter in(type, array("SERVICE", "FRONTEND")) |
+fields id, type, name, rum = dt.rum.instrumentation.rum.enabled, frontend.type | limit 30`. Executed 2026-12-02: 4 rows,
+0 bytes scanned.
+
 `dt.entity.*` and `fetch smartscape.nodes` were rejected by the tenant; `smartscapeNodes "*"` is the working form.
 
 ### SLOs
@@ -216,7 +235,7 @@ says so in a banner.
 
 | | |
 | --- | --- |
-| Recurring Grail queries | Q1 + Q2 on Mission Control only, every 2 min while the tab is visible (~16.8 MB per refresh on the trial tenant) |
+| Recurring Grail queries | Q6 on Mission Control only, every 5 min while the tab is visible (~20.4 MB per refresh on the trial tenant); the SLO screen runs 12 SLO evaluations when an SLO is selected |
 | App State reads | every 15 s while visible (no DPS) |
 | Agents | Coverage Q3+Q4 daily (~3.9 MB); SLO API evaluation every 30 min; Governance Q5 every 5 min while real incidents are open (~3 MB) |
 | AI | one `run-agent` per **major** incident; `prompt-generative-ai`: 2 per major incident, 1 per SLO run, 1 per post-mortem, 1 per coverage run, 1 per governance run that created records |

@@ -17,7 +17,7 @@ Dynatrace Intelligence and the Strato design system, following [developer.dynatr
 > Deciding to download and install it in your environment is **at the user's own risk**. You are equally free to
 > improve and expand its features.
 
-**Version 0.3.6 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
+**Version 0.4.0 — not finished.** The Action Gateway uses a **simulated executor**: policy, approvals, journal and
 audit are real, the final effect on the target system is not. ITSM records are placeholders until a connection is
 configured.
 
@@ -200,8 +200,10 @@ the systems they name are integration points, and in 0.x the executor is simulat
 
 | Factor | Effect | Notes |
 | --- | --- | --- |
-| **Mission Control auto-refresh (2 min)** | 🔴 Dominant Grail driver — 2 queries per refresh, per open tab | Only while the screen is visible |
-| **Timeframe** | Q1 reads 2 h, Q2 reads 6 h of problems | Fixed |
+| **Mission Control lens cards (5 min)** | 🔴 Dominant Grail driver — 1 query (Q6) per refresh, per open tab | Only while the screen is visible |
+| **Timeframe** | Q6 reads 24 h of problems | Fixed |
+| **SLO screen** | 12 SLO evaluations (budget history + 3 burn windows) when an SLO is selected | No polling; re-runs when the selection or snapshot changes |
+| **Coverage screen** | 1 Smartscape query when opened | 0 bytes scanned on the trial tenant |
 | **Concurrent users / tabs** | Multiplies linearly | Each tab polls independently |
 | **Major incidents** | One `run-agent` + two `prompt-generative-ai` each | AI Units |
 | **Agent schedules** | SLO every 30 min, Governance every 5 min, Post-mortem hourly, Coverage daily | SLO and Coverage call `prompt-generative-ai` on every run, Governance only when it created records, Post-mortem only when a resolved incident needs a draft; Governance runs one problem-status DQL (~3 MB) while real incidents are open |
@@ -213,11 +215,11 @@ cost     ≈ GB/month × your DPS "Grail Query – data analyzed" rate
 
 | Scenario | Refreshes/month | GB scanned* |
 | --- | --- | --- |
-| Mission Control closed most of the day, 5 users, 1 h/day | ~4,500 | ~75 GB |
-| Wall mode on one screen, 24/7 | ~21,600 | ~360 GB |
-| 5 users with Mission Control open 8 h/day | ~26,400 | ~440 GB ⚠️ |
+| Mission Control closed most of the day, 5 users, 1 h/day | ~1,800 | ~37 GB |
+| Wall mode on one screen, 24/7 | ~8,640 | ~176 GB |
+| 5 users with Mission Control open 8 h/day, 22 days | ~10,560 | ~215 GB ⚠️ |
 
-\* Measured on the trial tenant: Q1 ≈ 6.6 MB + Q2 ≈ 10.2 MB per refresh (busy with simulated problems). Small
+\* Measured on the trial tenant: Q6 ≈ 20.4 MB per refresh (24 h of problems, busy with simulated problems). Small
 environments scan less. Multiply by your contract's rate — **measure before relying on estimates**: run the queries
 in a Notebook, and check **Account Management → Cost & usage**.
 

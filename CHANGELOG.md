@@ -3,6 +3,31 @@
 All notable changes to Autonomous Command Center for Dynatrace. Format: [Keep a Changelog](https://keepachangelog.com/);
 versions follow `app.config.json` → `app.version` (pre-1.0: MINOR may break).
 
+## [0.4.0] - 2026-12-02
+
+### Changed
+- Every screen follows the high-fidelity mockups of the blueprint (M1–M9), in English, with Strato components:
+  - **Mission Control:** status strip with clock and freshness; NOC / SOC / BOC lens cards with a ring of problems
+    resolved in 24 h; the incident in focus with its phase rail, the agents around the Incident Commander, the
+    leading hypothesis and the next step with the approval countdown; other incidents; agents in action; error budget
+    consumed; waiting for a person.
+  - **Incident:** header with live timer, phase rail with times, impact, entities, people and ITSM on the left; the
+    agents' war room journal with filters in the centre; hypotheses and actions (done, pending with Approve/Reject,
+    planned) on the right.
+  - **Approvals:** pending queue by urgency and decided history; a decision card with countdown, why, what will happen,
+    blast radius and way back, and A/R/J/K keyboard shortcuts; incident context and audit trail.
+  - **SLOs:** KPIs, budget-left chart with history from SLO evaluations and a linear projection, burn windows,
+    ranking, freeze table.
+  - **Governance:** ITSM sync strip, incident / change / problem lanes with linked records, repeat incidents, sync log.
+  - **Post-mortem:** sticky table of contents and facts, timeline, cause and factors, lessons, corrective actions,
+    business impact and suggested business events (requested through the Action Gateway).
+  - **Coverage:** score ring, entity × capability matrix, recommendations, coverage per lens.
+  - **Agents:** KPI strip and one card per agent with real workflow executions (success, mean time, sparkline), range
+    toggle, RACI.
+  - **Settings:** section navigation, level picker per action and environment with the L2 band, integrations rail;
+    unsaved edits no longer reset on the 15-second refresh.
+- Mission Control reads one query (Q6, 24 h of problems per lens) every 5 minutes instead of two every 2 minutes.
+
 ## [0.3.6] - 2026-12-02
 
 ### Fixed (concurrent writers and stale reads in App State)

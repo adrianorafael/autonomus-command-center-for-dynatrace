@@ -5,7 +5,9 @@ ACC is designed so that nothing expensive happens when nobody looks and nothing 
 
 | Driver | When | Size on the trial tenant |
 | --- | --- | --- |
-| Mission Control problem queries (2 DQL) | every 2 min, only while the screen is open and visible | ~16.8 MB scanned per refresh |
+| Mission Control lens query (1 DQL, 24 h of problems) | every 5 min, only while the screen is open and visible | ~20.4 MB scanned per refresh |
+| SLO screen | when an SLO is selected | 12 SLO API evaluations |
+| Coverage screen | when opened | 1 Smartscape query (0 bytes on the trial tenant) |
 | App State reads | every 15 s while the app is visible | no DPS |
 | Coverage Agent (2 DQL) | daily | ~3.9 MB |
 | Governance Agent problem status (1 DQL) | every 5 min while real incidents are open | ~3 MB |

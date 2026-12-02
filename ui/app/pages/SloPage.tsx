@@ -1,61 +1,60 @@
 /**
- * SLO & error budget — "Which promises are we about to break, and should deployments stop?"
- * Ranking first (pre-attentive: longest bar = worst burn), then the full table, then the agent's explanation.
- * A freeze is never automatic: the SLO Agent proposes it and only the application owner approves (L2).
+ * SLO & error budget — "When does the budget run out, and should deployments stop?"
+ * Focal point: the selected SLO's budget over time with the exhaustion projection and a big number.
+ * Three questions, three forms: time series (how is it changing), ordered bars (who consumed most),
+ * table (freeze state). A freeze is never automatic: the SLO Agent proposes it, the owner approves (L2).
  */
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PageLayout, Flex, Grid } from "@dynatrace/strato-components/layouts";
-import { Text } from "@dynatrace/strato-components/typography";
-import { CategoricalBarChart, MeterBarChart } from "@dynatrace/strato-components/charts";
-import { DataTable, type DataTableColumnDef } from "@dynatrace/strato-components/tables";
-import { Chip } from "@dynatrace/strato-components/content";
+import { PageLayout, Flex, Grid, Surface } from "@dynatrace/strato-components/layouts";
+import { Text, Strong } from "@dynatrace/strato-components/typography";
+import { DataTable } from "@dynatrace/strato-components/tables";
 import { Button } from "@dynatrace/strato-components/buttons";
+import { Select } from "@dynatrace/strato-components/forms";
+import { BlockIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { useAcc } from "../data/AccContext";
-import { AiText, Kpi, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
-import { ago } from "../components/format";
-import { riskOf, type SloRisk } from "../core/slo";
+import { AiText, PageTitle, Panel, Subtle, AiMark } from "../components/ui";
+import { ago, dateTime } from "../components/format";
+import { riskOf } from "../core/slo";
 import type { SloStatus } from "../core/model";
+import { formatHours, projectExhaustion, useSloBudgetHistory } from "../data/slo-budget";
+import { BudgetChart, FREEZE_THRESHOLD } from "../components/slo/BudgetChart";
+import { BudgetRanking, BurnChips, SloKpiStrip, buildFreezeRows, freezeColumns } from "../components/slo/SloParts";
 
-const RISK: Record<SloRisk, { color: "success" | "warning" | "critical" | "neutral"; text: string }> = {
-  healthy: { color: "success", text: "Healthy" },
-  watch: { color: "warning", text: "Watch" },
-  "at-risk": { color: "critical", text: "At risk" },
-  exhausted: { color: "critical", text: "Exhausted" },
-  unknown: { color: "neutral", text: "Unknown" },
-};
+const RISK_ORDER = { exhausted: 0, "at-risk": 1, watch: 2, healthy: 3, unknown: 4 } as const;
 
-const columns: DataTableColumnDef<SloStatus>[] = [
-  { id: "name", header: "SLO", accessor: "name", width: "content" },
-  { id: "risk", header: "Risk", accessor: (s: SloStatus) => riskOf(s), width: 110, cell: ({ rowData }) => <Chip size="condensed" color={RISK[riskOf(rowData)].color}>{RISK[riskOf(rowData)].text}</Chip> },
-  { id: "value", header: "Compliance", accessor: (s: SloStatus) => s.value ?? -1, width: 120, cell: ({ rowData }) => <Text>{rowData.value !== undefined ? `${rowData.value}% / ${rowData.target}%` : "—"}</Text> },
-  {
-    id: "budget",
-    header: "Error budget left",
-    accessor: (s: SloStatus) => s.budgetRemainingPct ?? -1,
-    width: 220,
-    cell: ({ rowData }) =>
-      rowData.budgetRemainingPct === undefined ? (
-        <Text>—</Text>
-      ) : (
-        <MeterBarChart value={rowData.budgetRemainingPct} min={0} max={100} unit="percent">
-          <MeterBarChart.ColorRule comparator="less-than" matchValue={25} color={Colors.Charts.Threshold.Bad.Default} />
-          <MeterBarChart.ColorRule comparator="greater-or-equal" matchValue={25} color={Colors.Charts.Threshold.Good.Default} />
-        </MeterBarChart>
-      ),
-  },
-  { id: "burn", header: "Burn rate", accessor: (s: SloStatus) => s.burnRate ?? -1, width: 100, cell: ({ rowData }) => <Text style={{ color: (rowData.burnRate ?? 0) >= 1 ? Colors.Text.Critical.Default : undefined }}>{rowData.burnRate !== undefined ? `${rowData.burnRate}×` : "—"}</Text> },
-  { id: "freeze", header: "Deploy freeze", accessor: (s: SloStatus) => s.freeze ?? "none", width: 130, cell: ({ rowData }) => <Chip size="condensed" color={rowData.freeze === "active" ? "critical" : rowData.freeze === "proposed" ? "warning" : "neutral"}>{rowData.freeze ?? "none"}</Chip> },
-  { id: "owner", header: "Owner", accessor: (s: SloStatus) => s.owner ?? "—", width: 160 },
-];
+/** Worst first: exhausted, at risk, watch …; ties by least budget left. */
+const worstFirst = (a: SloStatus, b: SloStatus) => RISK_ORDER[riskOf(a)] - RISK_ORDER[riskOf(b)] || (a.budgetRemainingPct ?? 101) - (b.budgetRemainingPct ?? 101);
+
+const budgetTone = (v: number | undefined) => (v === undefined ? Colors.Text.Neutral.Default : v < FREEZE_THRESHOLD ? Colors.Text.Critical.Default : v < 50 ? Colors.Text.Warning.Default : Colors.Text.Success.Default);
+
+const Eyebrow = ({ children }: { children: React.ReactNode }) => (
+  <Text textStyle="small" style={{ textTransform: "uppercase", letterSpacing: "0.08em", color: Colors.Text.Neutral.Subdued, fontWeight: 600 }}>
+    {children}
+  </Text>
+);
 
 export const SloPage = () => {
-  const { slo, loading, approvals } = useAcc();
+  const { slo, loading, approvals, incidents, offline } = useAcc();
   const navigate = useNavigate();
-  const slos = slo?.slos ?? [];
-  const ranking = [...slos].filter((s) => s.burnRate !== undefined).sort((a, b) => (b.burnRate ?? 0) - (a.burnRate ?? 0)).slice(0, 8).map((s) => ({ category: s.name, value: s.burnRate ?? 0 }));
+  const slos = useMemo(() => [...(slo?.slos ?? [])].sort(worstFirst), [slo]);
+  const [selectedId, setSelectedId] = useState<string | undefined>();
+  useEffect(() => {
+    if (!slos.length) return;
+    if (!selectedId || !slos.some((s) => s.id === selectedId)) setSelectedId(slos[0].id);
+  }, [slos, selectedId]);
+  const selected = slos.find((s) => s.id === selectedId);
+  const live = !offline && slo?.source === "slo-api";
+  const history = useSloBudgetHistory(selected, live);
+  const remaining = selected?.budgetRemainingPct;
+  const projection = projectExhaustion(remaining, history, selected?.burnRate);
+  const { rows: freezeRows, unmatched } = useMemo(() => buildFreezeRows(slos, approvals), [slos, approvals]);
+  const proposal = selected ? approvals.find((a) => a.status === "pending" && a.request.action === "freeze-deployments" && (a.request.target === selected.name || a.request.target === selected.id)) : undefined;
   const freezeAsks = approvals.filter((a) => a.status === "pending" && a.request.action === "freeze-deployments");
+  const windowStart = history.points[0]?.at;
+  const incidentsInWindow = windowStart ? incidents.filter((i) => new Date(i.declaredAt) >= windowStart).length : undefined;
+
   return (
     <PageLayout.Content>
       <Flex flexDirection="column" padding={24} gap={16}>
@@ -64,41 +63,136 @@ export const SloPage = () => {
           subtitle={slo ? `Evaluated by the SLO Agent ${ago(slo.evaluatedAt)} from the ${slo.source === "demo" ? "demonstration scenario" : "SLO API"}.` : "The SLO Agent has not evaluated yet. Install its workflow, or load the demonstration scenario."}
           actions={freezeAsks.length > 0 && <Button color="warning" variant="emphasized" onClick={() => navigate("/approvals")}>{`${freezeAsks.length} freeze ${freezeAsks.length === 1 ? "request waits" : "requests wait"} for the owner`}</Button>}
         />
-        <Grid gridTemplateColumns="repeat(4, minmax(0, 1fr))" gap={12}>
-          <Kpi label="SLOs evaluated" value={slos.length} />
-          <Kpi label="At risk or exhausted" value={slos.filter((s) => ["at-risk", "exhausted"].includes(riskOf(s))).length} tone="critical" />
-          <Kpi label="Burning faster than allowed" value={slos.filter((s) => (s.burnRate ?? 0) > 1).length} tone="warning" hint="burn rate above 1×" />
-          <Kpi label="Active freezes" value={slos.filter((s) => s.freeze === "active").length} hint="lifted by the agent when the exit criterion is met" />
-        </Grid>
-        <Grid gridTemplateColumns="minmax(0, 1fr) minmax(0, 1fr)" gap={16}>
-          <Panel title="Burn ranking" question="Which SLO spends its budget fastest? 1× spends exactly the budget over the window.">
-            {ranking.length ? <CategoricalBarChart data={ranking} layout="horizontal" height={260} loading={loading}>
-                <CategoricalBarChart.Legend hidden />
-              </CategoricalBarChart> : <Subtle>No evaluated SLO.</Subtle>}
-          </Panel>
-          <Panel title="SLO Agent explanation" question="Why are these at risk, and what does the agent propose?">
-            {slo?.summary ? (
-              <AiText label="SLO Agent · Dynatrace Intelligence" text={slo.summary} />
+
+        <SloKpiStrip slos={slos} />
+
+        <Grid gridTemplateColumns="minmax(0, 2.2fr) minmax(300px, 1fr)" gap={16} style={{ alignItems: "start" }}>
+          {/* Focal point: budget over time for the selected SLO */}
+          <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+            {!selected ? (
+              <Subtle>No SLO evaluated.</Subtle>
             ) : (
-              <Flex flexDirection="column" gap={8}>
+              <>
+                <Flex justifyContent="space-between" alignItems="center" gap={12} flexWrap="wrap">
+                  <Flex alignItems="center" gap={12} flexWrap="wrap" style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 240, maxWidth: 360 }}>
+                      <Select value={selected.id} onChange={(v) => v && setSelectedId(String(v))} aria-label="SLO">
+                        <Select.Content>
+                          {slos.map((s) => (
+                            <Select.Option key={s.id} value={s.id}>
+                              {s.name}
+                            </Select.Option>
+                          ))}
+                        </Select.Content>
+                      </Select>
+                    </div>
+                    <Subtle>
+                      {[`Target ${selected.target}%`, history.windowLabel || undefined, incidentsInWindow !== undefined ? `${incidentsInWindow} ACC incident${incidentsInWindow === 1 ? "" : "s"} in the window` : undefined]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Subtle>
+                  </Flex>
+                  <BurnChips burns={history.burns} loading={history.loading} />
+                </Flex>
+
+                <Flex justifyContent="space-between" alignItems="flex-start" gap={16} flexWrap="wrap">
+                  <Flex gap={32} alignItems="flex-start" flexWrap="wrap">
+                    <Flex flexDirection="column" gap={0}>
+                      <Eyebrow>Budget left</Eyebrow>
+                      <Text style={{ fontSize: 52, lineHeight: "58px", fontWeight: 600, color: budgetTone(remaining) }}>{remaining === undefined ? "—" : `${Math.round(remaining)}%`}</Text>
+                    </Flex>
+                    <Flex flexDirection="column" gap={2}>
+                      <Eyebrow>Runs out in</Eyebrow>
+                      <Text style={{ fontSize: 30, lineHeight: "40px", fontWeight: 600, color: projection.exhausted ? Colors.Text.Critical.Default : Colors.Text.Neutral.Default }}>
+                        {projection.exhausted ? "Exhausted" : projection.hoursLeft !== undefined ? formatHours(projection.hoursLeft) : "Not on course"}
+                      </Text>
+                      <Subtle>
+                        {projection.exhausted
+                          ? "The objective is already missed for this window."
+                          : projection.hoursLeft !== undefined
+                            ? `${dateTime(new Date(Date.now() + projection.hoursLeft * 3_600_000).toISOString())} · linear projection at ${projection.basis} (${projection.burn}×)`
+                            : projection.burn !== undefined
+                              ? `At ${projection.basis} (${projection.burn}×) the budget lasts the window.`
+                              : "No burn rate to project from."}
+                      </Subtle>
+                    </Flex>
+                  </Flex>
+                  {(proposal || selected.freeze === "proposed" || selected.freeze === "active") && (
+                    <div
+                      style={{
+                        maxWidth: 360,
+                        padding: "10px 12px",
+                        borderRadius: 8,
+                        border: `1px solid ${selected.freeze === "active" ? Colors.Border.Critical.Default : Colors.Border.Warning.Default}`,
+                        background: selected.freeze === "active" ? Colors.Background.Container.Critical.Default : Colors.Background.Container.Warning.Default,
+                      }}
+                    >
+                      <Flex alignItems="center" gap={6}>
+                        <BlockIcon size="small" />
+                        <Eyebrow>{selected.freeze === "active" ? "Deployment freeze active" : "SLO Agent proposal · L2"}</Eyebrow>
+                      </Flex>
+                      <Text textStyle="small">
+                        {proposal
+                          ? `${proposal.request.reason} Waiting for ${proposal.approverRole}.`
+                          : selected.freeze === "active"
+                            ? "Deployments are frozen for this SLO until the freeze is lifted."
+                            : `Freeze deployments until the budget recovers. Waiting for ${selected.owner ?? "the application owner"}.`}
+                      </Text>
+                      {proposal && (
+                        <Button size="condensed" variant="accent" color="warning" onClick={() => navigate("/approvals")} style={{ marginTop: 6 }}>
+                          Open in Approvals
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Flex>
+
+                <BudgetChart history={history} projection={projection} remainingNow={remaining} incidents={incidents} />
+                <Subtle>
+                  {history.source === "demo"
+                    ? "Demonstration series: the scenario only records today's budget and burn rate, so the path from a full budget is illustrative. The projection uses the real snapshot values."
+                    : history.error
+                      ? `Budget history unavailable: ${history.error}`
+                      : `Each point is the SLO evaluated over its ${history.windowLabel || "window"} ending at that time (SLO API). Windows without data are left out.${history.windowAssumed ? " The window length could not be read from the SLO definition; 7 days assumed." : ""} The projection ignores errors leaving the window, so it is the pessimistic case.`}
+                </Subtle>
+              </>
+            )}
+          </Surface>
+
+          <BudgetRanking slos={slos} selectedId={selectedId} onSelect={setSelectedId} />
+        </Grid>
+
+        <Panel
+          title="Deployment freezes"
+          icon={<BlockIcon />}
+          question="A freeze starts only with the application owner's approval; the SLO Agent lifts it when the exit criterion is met."
+        >
+          <DataTable data={freezeRows} columns={freezeColumns} rowId={(r) => r.id} loading={loading} fullWidth>
+            <DataTable.EmptyState>No freeze proposed, active or being watched.</DataTable.EmptyState>
+          </DataTable>
+          {unmatched > 0 && <Subtle>{`${unmatched} pending freeze request${unmatched === 1 ? " targets" : "s target"} no SLO by name; decide ${unmatched === 1 ? "it" : "them"} in Approvals.`}</Subtle>}
+        </Panel>
+
+        {slo?.summary ? (
+          <Panel title="SLO Agent explanation" question="Why these SLOs are at risk, in the agent's words.">
+            <AiText label="SLO Agent · Dynatrace Intelligence" text={slo.summary} />
+          </Panel>
+        ) : (
+          slos.some((s) => ["at-risk", "exhausted"].includes(riskOf(s))) && (
+            <Panel title="SLO Agent notes" question="The workflow's prompt-generative-ai step writes a narrative here after each evaluation.">
+              <Flex flexDirection="column" gap={6}>
                 {slos
-                  .filter((s) => ["at-risk", "exhausted", "watch"].includes(riskOf(s)))
+                  .filter((s) => ["at-risk", "exhausted"].includes(riskOf(s)))
                   .map((s) => (
                     <Text key={s.id} textStyle="small">
-                      <AiMark>{s.name}:</AiMark> {s.budgetRemainingPct}% of the budget left at {s.burnRate}× burn.{" "}
+                      <AiMark>{s.name}:</AiMark> <Strong>{s.budgetRemainingPct}%</Strong> of the budget left at {s.burnRate}× burn.{" "}
                       {s.freeze === "proposed" ? "Freeze proposed to the owner." : s.freeze === "active" ? "Freeze active until the budget recovers." : "Watching."}
                     </Text>
                   ))}
-                <Subtle>The workflow's prompt-generative-ai step writes a narrative explanation here after each evaluation.</Subtle>
               </Flex>
-            )}
-          </Panel>
-        </Grid>
-        <Panel title="All SLOs" question="Compliance, budget and freeze state per objective.">
-          <DataTable data={slos} columns={columns} rowId={(r) => r.id} loading={loading} fullWidth sortable>
-            <DataTable.EmptyState>No SLO evaluated.</DataTable.EmptyState>
-          </DataTable>
-        </Panel>
+            </Panel>
+          )
+        )}
       </Flex>
     </PageLayout.Content>
   );
