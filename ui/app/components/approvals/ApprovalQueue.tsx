@@ -3,12 +3,13 @@
  * newest first, with today's counts and the median time to decide. Kept in a lower tone than the decision.
  */
 import React from "react";
-import { Flex, Surface } from "@dynatrace/strato-components/layouts";
+import { Flex, Grid, Surface } from "@dynatrace/strato-components/layouts";
 import { Text } from "@dynatrace/strato-components/typography";
 import { Chip, KeyboardShortcut, ProgressBar } from "@dynatrace/strato-components/content";
 import { CheckmarkIcon, ClockIcon, XmarkIcon } from "@dynatrace/strato-icons";
 import Colors from "@dynatrace/strato-design-tokens/colors";
-import { LevelChip, Panel, SeverityChip, Subtle } from "../ui";
+import { LevelChip, SeverityChip, Subtle } from "../ui";
+import { Card } from "../incident/Card";
 import { duration } from "../format";
 import { agentName } from "../../core/agents";
 import { ACTION_LABELS } from "../../core/policy";
@@ -18,7 +19,7 @@ import { ACTION_CATEGORY } from "./decision";
 
 export const decidedAt = (a: Approval) => a.decidedAt ?? a.expiresAt;
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 const QueueItem = ({ a, inc, selected, onSelect }: { a: Approval; inc?: Incident; selected: boolean; onSelect: () => void }) => {
   const now = useNow(5000);
@@ -30,25 +31,26 @@ const QueueItem = ({ a, inc, selected, onSelect }: { a: Approval; inc?: Incident
       type="button"
       onClick={onSelect}
       aria-current={selected}
-      selected={selected}
       style={{
         textAlign: "left",
         cursor: "pointer",
         font: "inherit",
         color: "inherit",
-        padding: "10px 12px",
+        padding: 12,
         display: "flex",
         flexDirection: "column",
-        gap: 6,
+        gap: 8,
         width: "100%",
         border: `1px solid ${selected ? Colors.Border.Warning.Accent : Colors.Border.Neutral.Default}`,
-        boxShadow: selected ? `inset 3px 0 0 ${Colors.Border.Warning.Accent}` : undefined,
+        background: selected ? Colors.Background.Container.Warning.Default : undefined,
       }}
     >
-      <Flex alignItems="center" gap={6} style={{ width: "100%" }}>
-        <LevelChip level={a.level} />
-        {inc ? <SeverityChip severity={inc.severity} /> : <Chip size="condensed">{ACTION_CATEGORY[a.request.action]}</Chip>}
-        <Flex alignItems="center" gap={4} style={{ marginLeft: "auto", color: selected ? Colors.Text.Warning.Default : Colors.Text.Neutral.Subdued }}>
+      <Flex alignItems="center" gap={8} style={{ width: "100%" }}>
+        <span style={{ flex: "none", display: "inline-flex" }}>
+          <LevelChip level={a.level} />
+        </span>
+        <span style={{ flex: "none", display: "inline-flex" }}>{inc ? <SeverityChip severity={inc.severity} /> : <Chip size="condensed">{ACTION_CATEGORY[a.request.action]}</Chip>}</span>
+        <Flex alignItems="center" gap={4} style={{ marginLeft: "auto", flex: "none", color: selected ? Colors.Text.Warning.Default : Colors.Text.Neutral.Subdued }}>
           <ClockIcon size="small" />
           <Countdown to={a.expiresAt} style={{ fontWeight: 700 }} />
         </Flex>
@@ -88,14 +90,14 @@ export const PendingQueue = ({
   selectedId?: string;
   onSelect: (id: string) => void;
 }) => (
-  <Panel title={`Pending · ${pending.length}`} icon={<ClockIcon />} actions={<Subtle>most urgent first</Subtle>}>
+  <Card title={`Pending · ${pending.length}`} icon={<ClockIcon />} meta={<Subtle>most urgent first</Subtle>}>
     <Flex flexDirection="column" gap={8}>
       {pending.map((a) => (
         <QueueItem key={a.id} a={a} inc={incidents.find((i) => i.id === a.incidentId)} selected={a.id === selectedId} onSelect={() => onSelect(a.id)} />
       ))}
       {pending.length === 0 && <Subtle>Nothing waits for you. Agents act alone only where the autonomy policy allows it (L3).</Subtle>}
     </Flex>
-  </Panel>
+  </Card>
 );
 
 export const DecidedList = ({ decided, selectedId, onSelect }: { decided: Approval[]; selectedId?: string; onSelect: (id: string) => void }) => {
@@ -108,26 +110,26 @@ export const DecidedList = ({ decided, selectedId, onSelect }: { decided: Approv
     .sort((x, y) => x - y);
   const median = times.length ? times[Math.floor((times.length - 1) / 2)] : undefined;
   return (
-    <Panel title={`Decided · ${decided.length}`} icon={<CheckmarkIcon />} actions={median !== undefined ? <Subtle>median {duration(median)}</Subtle> : undefined} style={{ flex: 1 }}>
-      <Flex gap={12} alignItems="center" flexWrap="wrap">
-        <Subtle>Today:</Subtle>
-        <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Success.Default }}>
-          <CheckmarkIcon size="small" />
-          <Text style={{ fontWeight: 700, color: "inherit" }}>{count("approved")}</Text>
-          <Subtle>approved</Subtle>
-        </Flex>
-        <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Critical.Default }}>
-          <XmarkIcon size="small" />
-          <Text style={{ fontWeight: 700, color: "inherit" }}>{count("rejected")}</Text>
-          <Subtle>rejected</Subtle>
-        </Flex>
-        <Flex alignItems="center" gap={4} style={{ color: Colors.Text.Neutral.Subdued }}>
-          <ClockIcon size="small" />
-          <Text style={{ fontWeight: 700, color: "inherit" }}>{count("expired")}</Text>
-          <Subtle>expired</Subtle>
-        </Flex>
+    <Card title={`Decided · ${decided.length}`} icon={<CheckmarkIcon />} meta={median !== undefined ? <Subtle>median {duration(median)}</Subtle> : undefined} style={{ flex: 1 }}>
+      <Flex flexDirection="column" gap={4} aria-label="Decided today">
+        <Subtle>Today</Subtle>
+        <Grid gridTemplateColumns="repeat(3, minmax(0, 1fr))" gap={8}>
+          {(
+            [
+              ["approved", <CheckmarkIcon key="i" size="small" />, Colors.Text.Success.Default],
+              ["rejected", <XmarkIcon key="i" size="small" />, Colors.Text.Critical.Default],
+              ["expired", <ClockIcon key="i" size="small" />, Colors.Text.Neutral.Subdued],
+            ] as const
+          ).map(([st, icon, color]) => (
+            <Flex key={st} alignItems="center" gap={4} style={{ color, minWidth: 0 }}>
+              {icon}
+              <Text style={{ fontWeight: 700, color: "inherit", fontVariantNumeric: "tabular-nums" }}>{count(st)}</Text>
+              <Subtle>{st}</Subtle>
+            </Flex>
+          ))}
+        </Grid>
       </Flex>
-      <Flex flexDirection="column" gap={4} style={{ maxHeight: 360, overflowY: "auto" }}>
+      <Flex flexDirection="column" gap={8} style={{ maxHeight: 360, overflowY: "auto" }}>
         {decided.map((a) => (
           <Surface
             as="button"
@@ -135,7 +137,6 @@ export const DecidedList = ({ decided, selectedId, onSelect }: { decided: Approv
             type="button"
             onClick={() => onSelect(a.id)}
             aria-current={a.id === selectedId}
-            selected={a.id === selectedId}
             elevation="flat"
             style={{
               display: "grid",
@@ -143,9 +144,9 @@ export const DecidedList = ({ decided, selectedId, onSelect }: { decided: Approv
               gap: 8,
               alignItems: "start",
               textAlign: "left",
-              border: "none",
+              border: `1px solid ${a.id === selectedId ? Colors.Border.Neutral.Accent : Colors.Border.Neutral.Default}`,
               width: "100%",
-              padding: "6px 4px",
+              padding: 12,
               font: "inherit",
               color: "inherit",
               cursor: "pointer",
@@ -174,6 +175,6 @@ export const DecidedList = ({ decided, selectedId, onSelect }: { decided: Approv
         <KeyboardShortcut keys="R" />
         <Subtle>reject</Subtle>
       </Flex>
-    </Panel>
+    </Card>
   );
 };

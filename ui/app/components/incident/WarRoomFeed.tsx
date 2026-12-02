@@ -85,7 +85,7 @@ const Entry = ({ e, cat }: { e: JournalEntry; cat: FeedCategory }) => {
   const verdict = cat === "hypothesis" && typeof e.confidence === "number" && e.confidence >= 0.8;
   const border = highlight ? Colors.Border.Warning.Accent : verdict ? Colors.Charts.Categorical.Color08.Default : Colors.Border.Neutral.Default;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", gap: 10, opacity: cat === "discard" ? 0.62 : 1 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", gap: 12, opacity: cat === "discard" ? 0.62 : 1 }}>
       <span
         aria-hidden
         style={{
@@ -106,20 +106,24 @@ const Entry = ({ e, cat }: { e: JournalEntry; cat: FeedCategory }) => {
           border: `1px solid ${border}`,
           background: highlight ? Colors.Background.Container.Warning.Default : Colors.Background.Container.Neutral.Subdued,
           borderRadius: Borders.Radius.Container.Default,
-          padding: "8px 12px",
+          padding: 12,
           display: "flex",
           flexDirection: "column",
           gap: 4,
           minWidth: 0,
         }}
       >
-        <Flex alignItems="center" gap={6} flexWrap="wrap">
+        <Flex alignItems="center" gap={8} flexWrap="wrap">
           <Strong>{agentName(e.actor)}</Strong>
-          <Chip size="condensed" color={c.color}>
+          <Chip size="condensed" color={c.color} style={{ flex: "none", maxWidth: "none" }}>
             {e.kind === "approval" ? "Approval" : c.tag}
             {cat === "hypothesis" && typeof e.confidence === "number" ? ` · ${e.confidence.toFixed(2)}` : ""}
           </Chip>
-          {e.level && <LevelChip level={e.level} />}
+          {e.level && (
+            <span style={{ flex: "none", display: "inline-flex" }}>
+              <LevelChip level={e.level} />
+            </span>
+          )}
           {e.ref && (
             <Text textStyle="small" style={{ ...MONO, color: Colors.Text.Neutral.Subdued }}>
               {e.ref}
@@ -150,7 +154,7 @@ const FilterChip = ({ selected, label, n, onSelect }: { selected: boolean; label
     variant={selected ? "emphasized" : undefined}
     aria-pressed={selected}
     onClick={onSelect}
-    style={{ cursor: "pointer" }}
+    style={{ cursor: "pointer", flex: "none", maxWidth: "none" }}
   >
     {label} · {n}
   </Chip>
@@ -175,17 +179,22 @@ export const WarRoomFeed = ({ inc }: { inc: Incident }) => {
 
   return (
     <Surface style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, minHeight: 0 }}>
-      <Flex alignItems="center" gap={8} flexWrap="wrap">
+      <Flex alignItems="center" gap={8} style={{ minHeight: 24 }}>
         <ChatIcon />
         <Heading level={5}>Agents&apos; war room</Heading>
-        <Flex gap={4} flexWrap="wrap" style={{ marginLeft: "auto" }} role="group" aria-label="Filter the war room">
+        <Text textStyle="small" style={{ marginLeft: "auto", color: Colors.Text.Neutral.Subdued }}>
+          oldest first
+        </Text>
+      </Flex>
+      <Flex alignItems="center">
+        <Flex gap={8} flexWrap="wrap" role="group" aria-label="Filter the war room">
           <FilterChip selected={filter === "all"} onSelect={() => setFilter("all")} label="All" n={rows.length} />
           {ORDER.filter((k) => counts[k] > 0).map((k) => (
             <FilterChip key={k} selected={filter === k} onSelect={() => setFilter(k)} label={CATEGORY[k].filter} n={counts[k]} />
           ))}
         </Flex>
       </Flex>
-      <div ref={scroller} style={{ display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", maxHeight: "calc(100vh - 300px)", minHeight: 320, paddingRight: 4 }}>
+      <div ref={scroller} style={{ display: "flex", flexDirection: "column", gap: 12, overflowY: "auto", maxHeight: "calc(100vh - 320px)", minHeight: 320, paddingRight: 8 }}>
         {shown.map(({ e, cat }) => (
           <Entry key={e.id} e={e} cat={cat} />
         ))}
